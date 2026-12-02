@@ -15,7 +15,7 @@ export default function Home() {
       <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0 z-0 bg-warm-dark">
           <Image
-            src="/band-hero.jpg"
+            src="/band-hero.png"
             alt="Đọng Band Live"
             fill
             className="object-cover object-center scale-105 animate-[slow-zoom_20s_ease-in-out_infinite_alternate] opacity-60 mix-blend-screen"
