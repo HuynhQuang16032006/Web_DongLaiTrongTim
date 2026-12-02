@@ -29,7 +29,7 @@ async function test() {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ad0606';
 
-    let fontSize = 60;
+    let fontSize = 65;
     ctx.font = `${fontSize}px "DVNSpace"`;
     while (ctx.measureText(customerName).width > maxTextWidth && fontSize > 24) {
       fontSize -= 2;

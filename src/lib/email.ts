@@ -60,7 +60,7 @@ export async function sendTicketEmail(order: TicketOrder) {
 
   // Dynamically fit font size so long names never overflow the right stub
   const displayName = (order.customerName || '').trim();
-  let fontSize = 60;
+  let fontSize = 65;
   ctx.font = `${fontSize}px "DVNSpace"`;
   while (ctx.measureText(displayName).width > maxTextWidth && fontSize > 24) {
     fontSize -= 2;
