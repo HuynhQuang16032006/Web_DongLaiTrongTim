@@ -23,13 +23,20 @@ export interface TicketOrder {
 export async function sendTicketEmail(order: TicketOrder) {
   try {
     // Load custom font to support Vietnamese
-  if (!GlobalFonts.has("GreatVibes")) {
-    GlobalFonts.registerFromPath(path.join(process.cwd(), 'public', 'GreatVibes.ttf'), 'GreatVibes');
+  if (!GlobalFonts.has("DVNSpace")) {
+    GlobalFonts.registerFromPath(path.join(process.cwd(), 'public', 'DVN-Space-fls4ft.ttf'), 'DVNSpace');
   }
 
-  // Generate QR Code for check-in
+  // Generate QR Code for check-in (transparent background to blend cleanly on textured paper)
   const qrData = order.orderCode;
-  const qrBuffer = await QRCode.toBuffer(qrData, { margin: 1, width: 350 });
+  const qrBuffer = await QRCode.toBuffer(qrData, {
+    margin: 1,
+    width: 350,
+    color: {
+      dark: '#000000',
+      light: '#00000000',
+    },
+  });
   const qrImage = await loadImage(qrBuffer);
 
   // Load ticket template
@@ -43,26 +50,28 @@ export async function sendTicketEmail(order: TicketOrder) {
   ctx.drawImage(templateImage, 0, 0, templateImage.width, templateImage.height);
 
   // Configure text settings for Customer Name
+  const centerX = 1703;
+  const textY = 406;
+  const maxTextWidth = 440;
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#b72522'; // Dark red matching the ticket
-  
-  // Dynamic font size if name is too long
-  let fontSize = 100;
-  if (order.customerName && order.customerName.length > 16) {
-    fontSize = Math.max(60, Math.floor(100 * (16 / order.customerName.length)));
-  }
-  ctx.font = `${fontSize}px "GreatVibes"`; // Very soft, elegant cursive font
-  
-  // Shifted left slightly
-  const textX = 2750;
-  const textY = 675;
-  ctx.fillText(order.customerName, textX, textY);
+  ctx.fillStyle = '#ad0606'; // Exact red matching the ticket
 
-  // Draw QR code below address, shifted slightly left to fix off-center issue
-  const qrSize = 300;
-  const qrX = 2740 - qrSize / 2; // QR center shifted left to 2740
-  const qrY = 970; 
+  // Dynamically fit font size so long names never overflow the right stub
+  const displayName = (order.customerName || '').trim();
+  let fontSize = 60;
+  ctx.font = `${fontSize}px "DVNSpace"`;
+  while (ctx.measureText(displayName).width > maxTextWidth && fontSize > 24) {
+    fontSize -= 2;
+    ctx.font = `${fontSize}px "DVNSpace"`;
+  }
+  ctx.fillText(displayName, centerX, textY);
+
+  // Draw QR code centered in the lower section of the right stub
+  const qrSize = 210;
+  const qrX = Math.round(centerX - qrSize / 2);
+  const qrY = 635;
   ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize);
 
   // Export to base64
