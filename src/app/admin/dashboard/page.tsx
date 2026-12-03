@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
@@ -21,6 +21,9 @@ import {
   KeyRound,
   RefreshCw,
   UserCog,
+  Search,
+  X,
+  Filter,
 } from "lucide-react";
 import { toast } from "sonner";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
@@ -76,12 +79,36 @@ interface DashboardData {
   };
 }
 
+type CheckinFilter = "ALL" | "CHECKED_IN_FULL" | "NOT_FULL_CHECKED_IN" | "UNPAID";
+
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim();
+}
+
+function isOrderFullyCheckedIn(order: OrderRecord): boolean {
+  return (
+    order.status === "CHECKED_IN" ||
+    (order.status === "PAID" && order.ticketQuantity > 0 && order.checkedInCount >= order.ticketQuantity)
+  );
+}
+
+function isOrderUnpaid(order: OrderRecord): boolean {
+  return order.status !== "PAID" && order.status !== "CHECKED_IN";
+}
+
 export default function AdminDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [checkinFilter, setCheckinFilter] = useState<CheckinFilter>("ALL");
   const hasLoadedRef = useRef(false);
   const router = useRouter();
 
@@ -145,6 +172,64 @@ export default function AdminDashboard() {
       toast.error(err.response?.data?.message || "Không thể xóa");
     }
   };
+
+  const allOrders = data?.orders || [];
+
+  const filterCounts = useMemo(() => {
+    let checkedInFull = 0;
+    let notFullCheckedIn = 0;
+    let unpaid = 0;
+
+    for (const order of allOrders) {
+      if (isOrderFullyCheckedIn(order)) {
+        checkedInFull++;
+      } else if (isOrderUnpaid(order)) {
+        unpaid++;
+      } else {
+        notFullCheckedIn++;
+      }
+    }
+
+    return {
+      ALL: allOrders.length,
+      CHECKED_IN_FULL: checkedInFull,
+      NOT_FULL_CHECKED_IN: notFullCheckedIn,
+      UNPAID: unpaid,
+    };
+  }, [allOrders]);
+
+  const filteredOrders = useMemo(() => {
+    const normalizedQuery = normalizeText(searchQuery);
+    const digitsQuery = searchQuery.replace(/[\s.-]/g, "").toLowerCase();
+
+    return allOrders.filter((order) => {
+      // 1. Lọc theo tab trạng thái check-in
+      if (checkinFilter === "CHECKED_IN_FULL" && !isOrderFullyCheckedIn(order)) {
+        return false;
+      }
+      if (
+        checkinFilter === "NOT_FULL_CHECKED_IN" &&
+        (isOrderUnpaid(order) || isOrderFullyCheckedIn(order))
+      ) {
+        return false;
+      }
+      if (checkinFilter === "UNPAID" && !isOrderUnpaid(order)) {
+        return false;
+      }
+
+      // 2. Lọc theo từ khóa tìm kiếm (Tên không dấu / SĐT / Mã vé)
+      if (!normalizedQuery) return true;
+
+      const nameMatch = normalizeText(order.customerName || "").includes(normalizedQuery);
+      const codeMatch = (order.orderCode || "").toLowerCase().includes(normalizedQuery);
+      const phoneClean = (order.customerPhone || "").replace(/[\s.-]/g, "").toLowerCase();
+      const phoneMatch = digitsQuery.length > 0 && phoneClean.includes(digitsQuery);
+
+      return nameMatch || codeMatch || phoneMatch;
+    });
+  }, [allOrders, checkinFilter, searchQuery]);
+
+  const hasActiveFilter = checkinFilter !== "ALL" || searchQuery.trim().length > 0;
 
   if (loading) {
     return (
@@ -422,6 +507,109 @@ export default function AdminDashboard() {
           )}
         </div>
 
+        {/* Search & Filter Toolbar */}
+        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-warm-sand space-y-4">
+          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-xl">
+              <Search
+                size={18}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-warm-brown pointer-events-none"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm khách theo tên (không dấu), số điện thoại hoặc mã vé..."
+                className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-warm-sand bg-warm-cream/40 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 text-sm text-warm-dark placeholder:text-warm-brown/60"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-warm-brown hover:bg-warm-sand/50 transition-colors"
+                  aria-label="Xóa từ khóa"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+
+            {/* Active results summary & Reset */}
+            <div className="flex items-center justify-between md:justify-end gap-3 text-sm">
+              <span className="text-warm-brown">
+                Hiển thị <strong className="text-warm-dark">{filteredOrders.length}</strong> /{" "}
+                {allOrders.length} đơn
+              </span>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCheckinFilter("ALL");
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-warm-sand/40 hover:bg-warm-sand text-warm-dark text-xs font-medium transition-colors"
+                >
+                  <X size={14} /> Xóa bộ lọc
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Filter Tabs */}
+          <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-warm-sand/60">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warm-brown mr-1">
+              <Filter size={13} /> Trạng thái:
+            </span>
+            {(
+              [
+                { key: "ALL", label: "Tất cả", count: filterCounts.ALL, activeClass: "bg-warm-dark text-white border-warm-dark" },
+                {
+                  key: "CHECKED_IN_FULL",
+                  label: "Đã check-in toàn bộ",
+                  count: filterCounts.CHECKED_IN_FULL,
+                  activeClass: "bg-blue-600 text-white border-blue-600",
+                },
+                {
+                  key: "NOT_FULL_CHECKED_IN",
+                  label: "Chưa check-in / Chưa đủ",
+                  count: filterCounts.NOT_FULL_CHECKED_IN,
+                  activeClass: "bg-warm-orange text-white border-warm-orange",
+                },
+                {
+                  key: "UNPAID",
+                  label: "Chờ thanh toán / Hết hạn",
+                  count: filterCounts.UNPAID,
+                  activeClass: "bg-amber-600 text-white border-amber-600",
+                },
+              ] as const
+            ).map((tab) => {
+              const isActive = checkinFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setCheckinFilter(tab.key)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                    isActive
+                      ? tab.activeClass
+                      : "bg-warm-cream/60 text-warm-dark border-warm-sand hover:bg-warm-sand/40"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] ${
+                      isActive ? "bg-white/20 text-white" : "bg-white text-warm-brown"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Orders Table */}
         <div className="bg-white rounded-2xl shadow-sm border border-warm-sand overflow-hidden">
           <div className="overflow-x-auto">
@@ -438,7 +626,7 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-warm-sand/50">
-                {data.orders.map((order) => (
+                {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-warm-cream/30 transition-colors">
                     <td className="p-4 font-mono font-medium text-warm-dark">{order.orderCode}</td>
                     <td className="p-4 font-medium text-warm-dark">{order.customerName}</td>
@@ -478,10 +666,26 @@ export default function AdminDashboard() {
                     )}
                   </tr>
                 ))}
-                {data.orders.length === 0 && (
+                {filteredOrders.length === 0 && (
                   <tr>
                     <td colSpan={isSuperAdmin ? 7 : 6} className="p-8 text-center text-warm-brown">
-                      Chưa có đơn hàng nào
+                      {allOrders.length === 0 ? (
+                        "Chưa có đơn hàng nào"
+                      ) : (
+                        <div className="space-y-3">
+                          <p>Không tìm thấy khách hàng nào khớp với tìm kiếm hoặc bộ lọc hiện tại.</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery("");
+                              setCheckinFilter("ALL");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-warm-orange text-white text-xs font-semibold hover:bg-warm-brown transition-colors"
+                          >
+                            <X size={14} /> Xóa bộ lọc
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 )}
