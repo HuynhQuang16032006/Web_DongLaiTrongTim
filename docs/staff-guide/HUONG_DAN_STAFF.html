@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hướng Dẫn Sử Dụng Hệ Thống Cho Staff — Đọng Lại Trong Tim 2027</title>
+  <style>
+    :root {
+      --cream: #FDFBF7;
+      --sand: #EAE0D5;
+      --orange: #D47B4A;
+      --brown: #8B5A33;
+      --dark: #3E2723;
+      --emerald: #059669;
+      --blue: #2563EB;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--cream);
+      color: var(--dark);
+      line-height: 1.65;
+    }
+
+    /* Sticky Print Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(62, 39, 35, 0.96);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .topbar-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+    }
+
+    .print-btn {
+      background: var(--orange);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s;
+    }
+
+    .print-btn:hover {
+      background: #be6636;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 28px auto 64px;
+      padding: 0 20px;
+    }
+
+    /* Hero Cover Card */
+    .hero {
+      background: linear-gradient(135deg, #3E2723 0%, #6D3B23 60%, #B85F31 100%);
+      color: #fff;
+      border-radius: 24px;
+      padding: 36px 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 12px 32px rgba(62, 39, 35, 0.18);
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0 0 20px;
+      color: rgba(253, 251, 247, 0.88);
+      font-size: 15px;
+    }
+
+    .event-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .meta-box {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 13.5px;
+    }
+
+    .meta-box strong {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #FFD7B8;
+      margin-bottom: 3px;
+    }
+
+    /* Section Card */
+    .section {
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 20px;
+      padding: 26px 28px;
+      margin-bottom: 22px;
+      box-shadow: 0 4px 14px rgba(62, 39, 35, 0.04);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--cream);
+    }
+
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--orange);
+      color: #fff;
+      font-weight: 700;
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .section h2 {
+      margin: 0;
+      font-size: 21px;
+      color: var(--dark);
+    }
+
+    .section h3 {
+      margin: 18px 0 8px;
+      font-size: 16px;
+      color: var(--brown);
+    }
+
+    ul, ol {
+      padding-left: 20px;
+      margin: 8px 0 14px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    code {
+      background: #F6EFE7;
+      color: #9A3412;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.92em;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--sand);
+    }
+
+    th {
+      background: #FAF5EE;
+      color: var(--dark);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+
+    .callout-tip {
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      color: #065F46;
+    }
+
+    .callout-warn {
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+    }
+
+    /* Flow Diagram */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .flow-node {
+      background: #FAF5EE;
+      border: 1px solid var(--sand);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--dark);
+    }
+
+    .flow-arrow {
+      color: var(--orange);
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    /* Screenshot Figures */
+    figure {
+      margin: 18px 0;
+      padding: 10px;
+      background: var(--cream);
+      border: 1px solid var(--sand);
+      border-radius: 16px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid rgba(62, 39, 35, 0.08);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    figcaption {
+      text-align: center;
+      font-size: 13px;
+      color: var(--brown);
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    /* Two-column permission grid */
+    .perm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .perm-card {
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 14px;
+    }
+
+    .perm-allow {
+      background: #F0FDF4;
+      border: 1px solid #BBF7D0;
+    }
+
+    .perm-deny {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+    }
+
+    .perm-card h4 {
+      margin: 0 0 8px;
+      font-size: 14.5px;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--brown);
+      font-size: 13.5px;
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--sand);
+    }
+
+    @media (max-width: 680px) {
+      .perm-grid {
+        grid-template-columns: 1fr;
+      }
+      .section {
+        padding: 20px 16px;
+      }
+      .hero {
+        padding: 26px 20px;
+      }
+    }
+
+    /* Clean Print / PDF Rules */
+    @media print {
+      body {
+        background: #fff;
+      }
+      .topbar {
+        display: none !important;
+      }
+      .container {
+        margin: 0;
+        padding: 0;
+        max-width: 100%;
+      }
+      .hero {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        box-shadow: none;
+      }
+      .section {
+        box-shadow: none;
+        break-inside: avoid-page;
+      }
+      figure {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-title">🎵 Cẩm Nang Staff — Đọng Lại Trong Tim 2027</div>
+    <button class="print-btn" onclick="window.print()">🖨️ In / Lưu thành PDF gửi Zalo</button>
+  </div>
+
+  <div class="container">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="hero-badge">Tài liệu nội bộ Ban Tổ Chức — Đọng Band</div>
+      <h1>Hướng Dẫn Sử Dụng Hệ Thống Dành Cho Staff</h1>
+      <p>Quy trình đăng nhập, soát vé QR Check-in, vận hành Quầy Bar / Bếp và theo dõi Thống kê đồ uống trong đêm diễn.</p>
+      <div class="event-meta">
+        <div class="meta-box">
+          <strong>Thời gian tổ chức</strong>
+          17h30 Thứ Bảy, ngày 09/01/2027
+        </div>
+        <div class="meta-box">
+          <strong>Địa điểm</strong>
+          Nhà hàng hoa viên Đệ Nhất, 21 Hoàng Việt, P. Tân Sơn Nhất, TP. HCM
+        </div>
+        <div class="meta-box">
+          <strong>Link đăng nhập Admin</strong>
+          https://&lt;link-web-vercel&gt;/admin
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: ACCOUNTS & ROLES -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">1</span>
+        <h2>Tài khoản &amp; Phân quyền Thành viên BTC (Staff)</h2>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Thành viên</th>
+            <th>Tên đăng nhập</th>
+            <th>Vai trò</th>
+            <th>Mật khẩu lần đầu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Quốc Việt</strong></td>
+            <td><code>quocvietDLTT</code></td>
+            <td>Thành viên BTC (STAFF)</td>
+            <td><code>DLTT2027</code> (bắt buộc đổi ngay)</td>
+          </tr>
+          <tr>
+            <td><strong>Ngọc Huyền</strong></td>
+            <td><code>ngochuyenDLTT</code></td>
+            <td>Thành viên BTC (STAFF)</td>
+            <td><code>DLTT2027</code> (bắt buộc đổi ngay)</td>
+          </tr>
+          <tr>
+            <td><strong>Quỳnh Như</strong></td>
+            <td><code>quynhnhuDLTT</code></td>
+            <td>Thành viên BTC (STAFF)</td>
+            <td><code>DLTT2027</code> (bắt buộc đổi ngay)</td>
+          </tr>
+          <tr>
+            <td><strong>Trí Trung</strong></td>
+            <td><code>tritrungDLTT</code></td>
+            <td>Thành viên BTC (STAFF)</td>
+            <td><code>DLTT2027</code> (bắt buộc đổi ngay)</td>
+          </tr>
+          <tr>
+            <td><strong>Ngọc Quý</strong></td>
+            <td><code>ngocquyDLTT</code></td>
+            <td>Thành viên BTC (STAFF)</td>
+            <td><code>DLTT2027</code> (bắt buộc đổi ngay)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="perm-grid">
+        <div class="perm-card perm-allow">
+          <h4>✅ Staff được phép thao tác</h4>
+          <ul>
+            <li>Xem Dashboard tổng vé đã bán (<code>/ 120</code>) &amp; số khách đã đến.</li>
+            <li>Tìm kiếm khách (Tên không dấu / SĐT / Mã vé) &amp; Lọc check-in.</li>
+            <li>Quét QR / Nhập mã <strong>Check-in vé</strong> tại cửa.</li>
+            <li>Vận hành <strong>Quầy nước / Bếp</strong> &amp; xem <strong>Thống kê món</strong>.</li>
+            <li>Tự <strong>Đổi mật khẩu</strong> cá nhân ngay trên giao diện.</li>
+          </ul>
+        </div>
+        <div class="perm-card perm-deny">
+          <h4>🔒 Giới hạn (chỉ Super Admin)</h4>
+          <ul>
+            <li>Ẩn Tổng tiền quyên góp, Tổng doanh thu &amp; số tiền từng đơn.</li>
+            <li>Không vào mục Sao kê &amp; Quản lý tài khoản.</li>
+            <li>Không Xác nhận tiền tay, Gửi lại vé hoặc Xóa đơn hàng.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout callout-tip">
+        <strong>Đồng bộ tức thì giữa mọi máy:</strong> Tất cả tài khoản có thể dùng cùng lúc trên nhiều điện thoại. Khi một bạn vừa check-in khách hoặc giao nước xong, hệ thống tự ghi rõ tên bạn và cập nhật sang tất cả máy khác trong vòng <strong>3 giây</strong>.
+      </div>
+
+      <h3>Sơ đồ luồng làm việc đêm diễn</h3>
+      <div class="flow">
+        <div class="flow-node">1. Đăng nhập (/admin)</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">2. Đổi mật khẩu lần đầu</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">3. Check-in QR tại cửa</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">4. Quầy Bar nghe chuông &amp; giao nước</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">5. Đối soát Thống kê (n/m)</div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: LOGIN & FIRST PASSWORD -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">2</span>
+        <h2>Đăng nhập &amp; Bắt buộc đổi mật khẩu lần đầu</h2>
+      </div>
+      <ol>
+        <li>Mở trình duyệt <strong>Safari</strong> (iPhone) hoặc <strong>Chrome</strong> (Android) — <em>tránh mở bên trong Zalo/Messenger để dùng được camera</em>.</li>
+        <li>Truy cập đường dẫn <code>/admin</code>, nhập <strong>Tên đăng nhập</strong> (viết hoa đúng chữ <code>DLTT</code>) và mật khẩu mặc định <code>DLTT2027</code>, bấm <strong>Đăng nhập</strong>.</li>
+      </ol>
+      <figure>
+        <img src="01-login.png" alt="Màn hình đăng nhập Admin" />
+        <figcaption>Hình 1: Màn hình đăng nhập hệ thống quản lý Đọng Lại Trong Tim</figcaption>
+      </figure>
+
+      <ol start="3">
+        <li>Ngay lần đăng nhập đầu tiên, hệ thống bật hộp thoại <strong>Đổi mật khẩu lần đầu</strong>. Nhập <code>DLTT2027</code> vào ô mật khẩu hiện tại, đặt mật khẩu cá nhân mới (tối thiểu 6 ký tự) rồi bấm <strong>Lưu mật khẩu mới</strong>.</li>
+      </ol>
+      <figure>
+        <img src="02-first-login-password.png" alt="Hộp thoại bắt buộc đổi mật khẩu lần đầu" />
+        <figcaption>Hình 2: Bắt buộc đổi sang mật khẩu cá nhân ngay ở lần đăng nhập đầu tiên</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 3: DASHBOARD & FILTER -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">3</span>
+        <h2>Theo dõi Dashboard, Tìm kiếm &amp; Lọc trạng thái Check-in</h2>
+      </div>
+      <ul>
+        <li>Góc trên hiển thị tên tài khoản của bạn, nhãn <strong>● Đồng bộ tự động</strong> (3 giây/lần) và thanh nút điều hướng nhanh.</li>
+        <li><strong>Cột Trạng thái Checkin:</strong> Hiện rõ tên từng Admin đã soát vé (VD: <code>Quốc Việt - Checkin toàn bộ</code> hoặc <code>Quốc Việt - Checkin 2/3</code>). Nếu 2 người cùng check-in cho 1 nhóm vé, hệ thống hiển thị đầy đủ cả 2 người.</li>
+        <li><strong>Cột Gọi món:</strong> Hiện <code>Đã gọi n món</code> khi khách mới đặt và đổi sang màu xanh <code>Quốc Việt - Đã giao n món</code> khi quầy nước đã giao xong.</li>
+      </ul>
+      <figure>
+        <img src="03-dashboard-staff.png" alt="Giao diện Dashboard Staff" />
+        <figcaption>Hình 3: Dashboard dành cho Thành viên BTC (tự ẩn thông tin doanh thu/tiền)</figcaption>
+      </figure>
+
+      <h3>Tìm kiếm tức thì &amp; 4 bộ lọc trạng thái</h3>
+      <ul>
+        <li><strong>Tìm kiếm:</strong> Gõ <strong>Tên không dấu</strong> (VD: <code>nhat quang</code>), <strong>4 số cuối SĐT</strong>, hoặc <strong>Mã vé</strong> — kết quả lọc ngay lập tức khi đang gõ.</li>
+        <li><strong>4 tab lọc có số đếm:</strong> <code>Tất cả</code> | <code>Đã check-in toàn bộ</code> | <code>Chưa check-in / Chưa đủ</code> <em>(chỉ đơn đã thanh toán)</em> | <code>Chờ thanh toán / Hết hạn</code>. Bấm <strong>× Xóa bộ lọc</strong> để hiển thị lại toàn bộ.</li>
+      </ul>
+      <figure>
+        <img src="04-dashboard-filter.png" alt="Lọc khách chưa check-in trên Dashboard" />
+        <figcaption>Hình 4: Lọc nhanh các đơn đã thanh toán nhưng khách chưa đến / chưa đủ vé</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 4: CHECK-IN -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">4</span>
+        <h2>Soát vé &amp; Quét mã QR Check-in tại cửa</h2>
+      </div>
+      <ol>
+        <li>Từ Dashboard bấm nút màu cam <strong>Check-in Vé</strong>.</li>
+        <li>Bấm <strong>Request Camera Permissions</strong> → chọn <strong>Cho phép</strong> để mở camera sau quét QR trên vé khách (hoặc gõ mã vé vào ô bên dưới nếu không quét được).</li>
+        <li>Khi quét thành công, máy phát <strong>tiếng bíp + rung nhẹ</strong> (nếu vé lỗi hoặc đã check-in hết sẽ phát âm trầm cảnh báo).</li>
+        <li>Kiểm tra đúng <strong>Số khách ĐANG CÓ MẶT</strong> rồi bấm <strong>Xác nhận cho X khách vào</strong> → bấm <strong>Tiếp tục quét</strong> cho khách tiếp theo.</li>
+      </ol>
+      <div class="callout callout-warn">
+        <strong>Lưu ý quan trọng khi khách đi theo nhóm (2–10 vé):</strong> Nếu nhóm mua 3 vé nhưng hiện tại mới có 2 người đứng trước cổng, hãy chỉnh ô số lượng thành <strong>2</strong> trước khi xác nhận. Khi người thứ 3 đến sau, quét lại đúng mã QR đó để check-in 1 vé còn lại!
+      </div>
+      <figure>
+        <img src="05-checkin.png" alt="Màn hình kiểm soát vé QR Check-in" />
+        <figcaption>Hình 5: Màn hình Kiểm soát vé — hỗ trợ cả quét Camera QR lẫn nhập mã thủ công</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 5: KITCHEN -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">5</span>
+        <h2>Vận hành Quầy Bar / Bếp &amp; Xem Lịch sử đã giao</h2>
+      </div>
+      <ul>
+        <li>Từ Dashboard bấm nút <strong>Quầy nước / Bếp</strong>. Trang tự đồng bộ mỗi 3 giây.</li>
+        <li>Giữ nút <strong>🔊 Chuông báo: Bật</strong> để nghe chuông báo ngay mỗi khi khách tại bàn đặt đơn mới.</li>
+        <li>Mỗi phiếu đơn ghi rõ <strong>Số bàn</strong>, <strong>Tên khách</strong>, <strong>Mã vé</strong>, <strong>Món nước &amp; Ghi chú</strong> (ít đá, ít ngọt...).</li>
+        <li>Giao nước ra bàn xong bấm nút <strong>Đã giao xong</strong> — hệ thống tự gắn tên bạn và chuyển phiếu sang tab <strong>Lịch sử đã giao</strong>.</li>
+      </ul>
+      <figure>
+        <img src="06-kitchen-pending.png" alt="Màn hình Quầy Bar tab Đang chờ làm" />
+        <figcaption>Hình 6: Tab Đang chờ làm với nút Bật/Tắt chuông báo đơn nước mới</figcaption>
+      </figure>
+      <figure>
+        <img src="07-kitchen-history.png" alt="Màn hình Quầy Bar tab Lịch sử đã giao" />
+        <figcaption>Hình 7: Tab Lịch sử đã giao ghi rõ Bàn, Khách, Món, Tên Admin giao và giờ giao</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 6: FOOD STATS -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">6</span>
+        <h2>Theo dõi Thống kê đồ uống (Đã giao n/m)</h2>
+      </div>
+      <p>Từ Dashboard bấm nút màu tím <strong>Thống kê món</strong> để xem tổng số ly khách gọi, tổng số ly đã giao xong và chi tiết tiến độ <strong>Đã giao n/m</strong> của từng loại nước. Các món đang còn chờ giao sẽ tự động đẩy lên đầu danh sách để quầy Bar ưu tiên pha chế.</p>
+      <figure>
+        <img src="08-food-stats.png" alt="Màn hình Thống kê đồ uống" />
+        <figcaption>Hình 8: Thống kê chi tiết tiến độ giao từng món nước (Đã giao n/m)</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 7: TROUBLESHOOTING -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">7</span>
+        <h2>Xử lý nhanh các tình huống thường gặp</h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 38%;">Tình huống</th>
+            <th>Cách xử lý nhanh</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Khách quên/mất email vé hoặc gõ nhầm email</strong></td>
+            <td>Tìm tên/SĐT khách trên Dashboard. Nếu đã <em>Đã thanh toán</em>, nhập mã vé thủ công để check-in ngay; sau đó báo <strong>Nhật Quang / Quỳnh Anh</strong> bấm <em>Gửi lại vé</em> cho khách.</td>
+          </tr>
+          <tr>
+            <td><strong>Khách báo đã chuyển khoản nhưng đơn vẫn "Chờ thanh toán"</strong></td>
+            <td>Báo ngay <strong>Nhật Quang / Quỳnh Anh (Super Admin)</strong> đối chiếu sao kê và duyệt tay.</td>
+          </tr>
+          <tr>
+            <td><strong>Không mở được camera quét QR trên điện thoại</strong></td>
+            <td>Mở link bằng trình duyệt gốc <strong>Safari / Chrome</strong> (không mở trong cửa sổ Zalo/Messenger), đảm bảo địa chỉ có <code>https://</code>, hoặc dùng ô nhập mã vé thủ công.</td>
+          </tr>
+          <tr>
+            <td><strong>Khách gọi nước trên /menu báo chưa check-in</strong></td>
+            <td>Khách phải được check-in tại cửa trước mới mở quyền chọn số ly tương ứng với số người đã đến.</td>
+          </tr>
+          <tr>
+            <td><strong>Quầy Bar không kêu chuông khi có đơn mới</strong></td>
+            <td>Chạm tắt rồi bật lại nút <strong>Chuông báo: Bật</strong> và kiểm tra điện thoại không bật chế độ im lặng.</td>
+          </tr>
+          <tr>
+            <td><strong>Quên mật khẩu cá nhân</strong></td>
+            <td>Nhắn <strong>Nhật Quang</strong> hoặc <strong>Quỳnh Anh</strong> vào mục <em>Tài khoản</em> để đặt lại mật khẩu mới.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="footer">
+      💛 Chúc toàn thể BTC Đọng Band có một đêm nhạc <strong>Đọng Lại Trong Tim 2027</strong> thật trọn vẹn và thành công!
+    </div>
+  </div>
+</body>
+</html>
