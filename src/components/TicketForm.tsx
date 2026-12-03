@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Ticket, Heart, Loader2 } from "lucide-react";
 import axios from "axios";
@@ -23,6 +24,7 @@ export default function TicketForm() {
     donation: 0,
   });
   const [phoneError, setPhoneError] = useState("");
+  const [agreedTerms, setAgreedTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const ticketPrice = 89000;
@@ -40,6 +42,11 @@ export default function TicketForm() {
       const msg = "Số điện thoại phải có tối thiểu 10 chữ số.";
       setPhoneError(msg);
       toast.error(msg);
+      return;
+    }
+
+    if (!agreedTerms) {
+      toast.error("Vui lòng xác nhận đồng ý với Điều kiện giao dịch và Chính sách bảo mật.");
       return;
     }
 
@@ -146,6 +153,7 @@ export default function TicketForm() {
               <div>
                 <p className="font-semibold text-warm-dark">Vé Sự Kiện</p>
                 <p className="text-sm text-warm-brown">89.000đ / vé</p>
+                <p className="text-[11px] text-warm-brown/80">Gồm 45.000đ nước + 44.000đ thiện nguyện</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -251,14 +259,51 @@ export default function TicketForm() {
           </div>
         </div>
 
-        {/* Tổng kết */}
-        <div className="pt-4 border-t border-warm-sand">
-          <div className="flex justify-between items-end mb-6">
+        {/* Tổng kết & Xác nhận đồng ý điều khoản */}
+        <div className="pt-4 border-t border-warm-sand space-y-5">
+          <div className="flex justify-between items-end">
             <span className="text-warm-brown">Tổng cộng:</span>
             <span className="text-3xl font-bold text-warm-dark">
               {new Intl.NumberFormat("vi-VN").format(totalAmount)}đ
             </span>
           </div>
+
+          <label className="flex items-start gap-2.5 text-xs sm:text-sm text-warm-brown cursor-pointer select-none">
+            <input
+              type="checkbox"
+              required
+              checked={agreedTerms}
+              onChange={(e) => setAgreedTerms(e.target.checked)}
+              className="mt-1 w-4 h-4 rounded border-warm-sand accent-warm-orange shrink-0"
+            />
+            <span className="leading-relaxed">
+              Tôi đã đọc và đồng ý với{" "}
+              <Link
+                href="/chinh-sach/dieu-khoan"
+                target="_blank"
+                className="text-warm-orange font-semibold underline hover:text-warm-brown"
+              >
+                Điều kiện giao dịch &amp; Hoàn/Đổi vé
+              </Link>
+              ,{" "}
+              <Link
+                href="/chinh-sach/thanh-toan"
+                target="_blank"
+                className="text-warm-orange font-semibold underline hover:text-warm-brown"
+              >
+                Chính sách thanh toán
+              </Link>{" "}
+              và{" "}
+              <Link
+                href="/chinh-sach/bao-mat"
+                target="_blank"
+                className="text-warm-orange font-semibold underline hover:text-warm-brown"
+              >
+                Chính sách bảo mật thông tin
+              </Link>
+              .
+            </span>
+          </label>
 
           <button
             type="submit"
