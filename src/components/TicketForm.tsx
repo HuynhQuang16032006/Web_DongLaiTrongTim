@@ -2,9 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket, Heart, Users, Calendar, MapPin, Loader2 } from "lucide-react";
+import { Ticket, Heart, Loader2 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
+
+const DONATION_PRESETS = [
+  { label: "+20k", amount: 20000 },
+  { label: "+50k", amount: 50000 },
+  { label: "+100k", amount: 100000 },
+  { label: "+200k", amount: 200000 },
+];
 
 export default function TicketForm() {
   const router = useRouter();
@@ -15,6 +22,7 @@ export default function TicketForm() {
     quantity: 1,
     donation: 0,
   });
+  const [phoneError, setPhoneError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const ticketPrice = 89000;
@@ -22,13 +30,27 @@ export default function TicketForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const cleanName = formData.name.trim();
+    const cleanPhone = formData.phone.trim();
+    const cleanEmail = formData.email.trim();
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+
+    if (phoneDigits.length < 10) {
+      const msg = "Số điện thoại phải có tối thiểu 10 chữ số.";
+      setPhoneError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setPhoneError("");
     setIsSubmitting(true);
 
     try {
       const response = await axios.post("/api/orders", {
-        customerName: formData.name,
-        customerPhone: formData.phone,
-        customerEmail: formData.email,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerEmail: cleanEmail,
         ticketQuantity: formData.quantity,
         donationAmount: Number(formData.donation || 0),
       });
@@ -42,7 +64,7 @@ export default function TicketForm() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       e.preventDefault();
     }
   };
@@ -71,18 +93,35 @@ export default function TicketForm() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-warm-dark mb-1">Số điện thoại</label>
+              <label className="block text-sm font-medium text-warm-dark mb-1">
+                Số điện thoại (tối thiểu 10 số)
+              </label>
               <input
                 required
                 type="tel"
-                className="w-full px-4 py-3 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
+                inputMode="numeric"
+                minLength={10}
+                className={`w-full px-4 py-3 rounded-xl border bg-warm-cream/50 focus:outline-none focus:ring-2 transition-all ${
+                  phoneError
+                    ? "border-red-400 focus:ring-red-300"
+                    : "border-warm-sand focus:ring-warm-orange/50"
+                }`}
                 placeholder="09xx xxx xxx"
                 value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFormData({ ...formData, phone: val });
+                  if (phoneError && val.replace(/\D/g, "").length >= 10) {
+                    setPhoneError("");
+                  }
+                }}
               />
+              {phoneError && <p className="text-xs text-red-600 mt-1">{phoneError}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-warm-dark mb-1">Email (để nhận vé)</label>
+              <label className="block text-sm font-medium text-warm-dark mb-1">
+                Email (để nhận vé)
+              </label>
               <input
                 required
                 type="email"
@@ -113,8 +152,12 @@ export default function TicketForm() {
               <button
                 type="button"
                 className="w-8 h-8 rounded-full bg-white border border-warm-sand flex items-center justify-center hover:bg-warm-sand/50 transition-colors"
-                onClick={() => setFormData({ ...formData, quantity: Math.max(1, formData.quantity - 1) })}
-              >-</button>
+                onClick={() =>
+                  setFormData({ ...formData, quantity: Math.max(1, formData.quantity - 1) })
+                }
+              >
+                -
+              </button>
 
               <input
                 type="number"
@@ -133,39 +176,87 @@ export default function TicketForm() {
               <button
                 type="button"
                 className="w-8 h-8 rounded-full bg-white border border-warm-sand flex items-center justify-center hover:bg-warm-sand/50 transition-colors"
-                onClick={() => setFormData({ ...formData, quantity: Math.min(10, formData.quantity + 1) })}
-              >+</button>
+                onClick={() =>
+                  setFormData({ ...formData, quantity: Math.min(10, formData.quantity + 1) })
+                }
+              >
+                +
+              </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-warm-dark mb-2 flex items-center gap-2">
-              <Heart size={16} className="text-red-400" />
-              Quyên góp thêm (Tùy tâm)
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-warm-dark flex items-center gap-2">
+                <Heart size={16} className="text-red-400" />
+                Quyên góp thêm (Tùy tâm)
+              </label>
+              {formData.donation > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, donation: 0 })}
+                  className="text-xs text-warm-brown underline hover:text-warm-dark"
+                >
+                  Đặt về 0đ
+                </button>
+              )}
+            </div>
+
+            {/* Các nút chọn nhanh */}
+            <div className="grid grid-cols-4 gap-2 mb-3">
+              {DONATION_PRESETS.map((preset) => {
+                const isSelected = formData.donation === preset.amount;
+                return (
+                  <button
+                    key={preset.amount}
+                    type="button"
+                    onClick={() =>
+                      setFormData({
+                        ...formData,
+                        donation: isSelected ? 0 : preset.amount,
+                      })
+                    }
+                    className={`py-2 px-2 rounded-xl text-sm font-semibold border transition-all ${
+                      isSelected
+                        ? "bg-warm-orange text-white border-warm-orange shadow-sm"
+                        : "bg-warm-cream/70 text-warm-dark border-warm-sand hover:bg-warm-sand/50"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tự nhập số tiền tùy ý */}
             <div className="relative">
               <input
                 type="number"
                 min="0"
                 step="1000"
-                className="w-full px-4 py-3 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
-                placeholder="Nhập số tiền..."
+                className="w-full px-4 py-3 pr-16 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
+                placeholder="Hoặc tự nhập số tiền..."
                 value={formData.donation || ""}
-                onChange={(e) => setFormData({ ...formData, donation: parseInt(e.target.value) || 0 })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    donation: Math.max(0, parseInt(e.target.value) || 0),
+                  })
+                }
               />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-warm-brown font-medium">VNĐ</span>
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-warm-brown font-medium">
+                VNĐ
+              </span>
             </div>
           </div>
         </div>
-
-
 
         {/* Tổng kết */}
         <div className="pt-4 border-t border-warm-sand">
           <div className="flex justify-between items-end mb-6">
             <span className="text-warm-brown">Tổng cộng:</span>
             <span className="text-3xl font-bold text-warm-dark">
-              {new Intl.NumberFormat('vi-VN').format(totalAmount)}đ
+              {new Intl.NumberFormat("vi-VN").format(totalAmount)}đ
             </span>
           </div>
 
@@ -174,11 +265,7 @@ export default function TicketForm() {
             disabled={isSubmitting}
             className="w-full py-4 rounded-xl bg-warm-orange hover:bg-warm-brown text-white font-semibold text-lg transition-all shadow-lg hover:shadow-xl disabled:opacity-70 flex items-center justify-center gap-2"
           >
-            {isSubmitting ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              "Tiến hành thanh toán"
-            )}
+            {isSubmitting ? <Loader2 className="animate-spin" /> : "Tiến hành thanh toán"}
           </button>
         </div>
       </form>

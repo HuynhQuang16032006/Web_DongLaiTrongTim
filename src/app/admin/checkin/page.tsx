@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Html5QrcodeScanner } from "html5-qrcode";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
+import { playSuccessBeep, playErrorBeep } from "@/lib/sound";
 
 interface CurrentAdmin {
   id: string;
@@ -67,11 +68,17 @@ export default function CheckinPage() {
       setOrderInfo(res.data);
       const available = res.data.ticketQuantity - res.data.checkedInCount;
       setCheckinCount(Math.max(1, available));
+      if (available > 0) {
+        playSuccessBeep();
+      } else {
+        playErrorBeep();
+      }
     } catch (err: any) {
       if (err.response?.status === 401) {
         window.location.href = "/admin";
         return;
       }
+      playErrorBeep();
       setError(err.response?.data?.message || "Lỗi không xác định");
     } finally {
       setLoading(false);
@@ -121,6 +128,7 @@ export default function CheckinPage() {
         orderCode: orderCode.trim().toUpperCase(),
         checkinCount,
       });
+      playSuccessBeep();
       setSuccessMsg(res.data.message);
       setOrderInfo(null);
       setOrderCode("");
@@ -129,6 +137,7 @@ export default function CheckinPage() {
         router.push("/admin");
         return;
       }
+      playErrorBeep();
       setError(err.response?.data?.message || "Lỗi không xác định");
     } finally {
       setSubmitting(false);

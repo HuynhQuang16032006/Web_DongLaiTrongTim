@@ -2,9 +2,13 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import CheckoutClient from "./CheckoutClient";
 
-export default async function CheckoutPage({ params }: { params: { orderCode: string } }) {
+export default async function CheckoutPage({
+  params,
+}: {
+  params: Promise<{ orderCode: string }>;
+}) {
   const { orderCode } = await params;
-  
+
   const order = await prisma.order.findUnique({
     where: { orderCode },
   });
@@ -13,11 +17,13 @@ export default async function CheckoutPage({ params }: { params: { orderCode: st
     return notFound();
   }
 
-  // Chuyển order thành dữ liệu thuần để pass qua Client Component
   const orderData = {
     orderCode: order.orderCode,
+    customerName: order.customerName,
+    ticketQuantity: order.ticketQuantity,
     totalAmount: order.totalAmount,
-    createdAt: order.createdAt,
+    status: order.status,
+    createdAt: order.createdAt.toISOString(),
   };
 
   return (

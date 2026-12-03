@@ -11,13 +11,21 @@ export async function GET(req: Request) {
   }
 
   try {
-    const orders = await prisma.foodOrder.findMany({
-      where: { status: "PENDING" },
-      orderBy: { createdAt: "asc" },
-      include: { order: { select: { customerName: true } } },
-    });
+    const [orders, deliveredOrders] = await Promise.all([
+      prisma.foodOrder.findMany({
+        where: { status: "PENDING" },
+        orderBy: { createdAt: "asc" },
+        include: { order: { select: { customerName: true } } },
+      }),
+      prisma.foodOrder.findMany({
+        where: { status: "DELIVERED" },
+        orderBy: [{ deliveredAt: "desc" }, { updatedAt: "desc" }],
+        take: 100,
+        include: { order: { select: { customerName: true } } },
+      }),
+    ]);
 
-    return NextResponse.json({ orders, currentAdmin: admin }, { status: 200 });
+    return NextResponse.json({ orders, deliveredOrders, currentAdmin: admin }, { status: 200 });
   } catch (error) {
     console.error("Error fetching kitchen orders:", error);
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });

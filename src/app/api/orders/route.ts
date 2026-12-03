@@ -1,48 +1,92 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import crypto from 'crypto';
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import crypto from "crypto";
+
+const MAX_TICKETS = 120;
+const TICKET_PRICE = 89000;
+const PENDING_EXPIRY_MS = 10 * 60 * 1000; // 10 phút
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { customerName, customerPhone, customerEmail, ticketQuantity, donationAmount } = body;
 
-    if (!customerName || !customerPhone || !customerEmail || !ticketQuantity) {
+    const cleanName = typeof customerName === "string" ? customerName.trim() : "";
+    const cleanPhone = typeof customerPhone === "string" ? customerPhone.trim() : "";
+    const cleanEmail = typeof customerEmail === "string" ? customerEmail.trim() : "";
+    const qty = Number(ticketQuantity);
+    const donation = Math.max(0, Math.floor(Number(donationAmount) || 0));
+
+    if (!cleanName || !cleanPhone || !cleanEmail || !Number.isInteger(qty) || qty < 1) {
       return NextResponse.json({ message: "Vui lòng điền đầy đủ thông tin bắt buộc" }, { status: 400 });
     }
 
-    // Check ticket limit (max 120)
-    const ticketPrice = 89000;
-    const totalAmount = (ticketQuantity * ticketPrice) + Number(donationAmount || 0);
-
-    const currentOrders = await prisma.order.aggregate({
-      _sum: { ticketQuantity: true },
-      where: { status: { notIn: ["CANCELLED", "EXPIRED"] } }
-    });
-
-    const currentSold = currentOrders._sum.ticketQuantity || 0;
-    if (currentSold + ticketQuantity > 120) {
-      return NextResponse.json({ message: `Chỉ còn lại ${Math.max(0, 120 - currentSold)} vé.` }, { status: 400 });
+    if (qty > 10) {
+      return NextResponse.json({ message: "Mỗi lượt chỉ được đặt tối đa 10 vé" }, { status: 400 });
     }
 
-    // Generate unique order code: DLTT + 6 random alphanumeric characters
-    const uniqueId = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const orderCode = `DLTT${uniqueId}`;
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 10) {
+      return NextResponse.json(
+        { message: "Số điện thoại không hợp lệ (cần tối thiểu 10 chữ số)" },
+        { status: 400 }
+      );
+    }
 
-    const order = await prisma.order.create({
-      data: {
-        orderCode,
-        customerName,
-        customerPhone,
-        customerEmail,
-        ticketQuantity: Number(ticketQuantity),
-        ticketPrice,
-        donationAmount: Number(donationAmount || 0),
-        totalAmount,
+    const totalAmount = qty * TICKET_PRICE + donation;
+    const expiryCutoff = new Date(Date.now() - PENDING_EXPIRY_MS);
+
+    // Thực hiện trong transaction để vừa tự giải phóng các đơn PENDING quá 10 phút,
+    // vừa chống bán lố 120 vé khi có nhiều khách bấm đặt cùng thời điểm
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Chuyển các đơn PENDING quá 10 phút sang EXPIRED để nhả vé tự động
+      await tx.order.updateMany({
+        where: {
+          status: "PENDING",
+          createdAt: { lt: expiryCutoff },
+        },
+        data: { status: "EXPIRED" },
+      });
+
+      // 2. Tính tổng vé đang được giữ / đã bán
+      const currentOrders = await tx.order.aggregate({
+        _sum: { ticketQuantity: true },
+        where: { status: { notIn: ["CANCELLED", "EXPIRED"] } },
+      });
+
+      const currentSold = currentOrders._sum.ticketQuantity || 0;
+      if (currentSold + qty > MAX_TICKETS) {
+        return {
+          error: `Chỉ còn lại ${Math.max(0, MAX_TICKETS - currentSold)} vé.`,
+          status: 400 as const,
+        };
       }
+
+      // 3. Tạo mã đơn hàng duy nhất: DLTT + 6 ký tự hex viết hoa
+      const uniqueId = crypto.randomBytes(3).toString("hex").toUpperCase();
+      const orderCode = `DLTT${uniqueId}`;
+
+      const order = await tx.order.create({
+        data: {
+          orderCode,
+          customerName: cleanName,
+          customerPhone: cleanPhone,
+          customerEmail: cleanEmail,
+          ticketQuantity: qty,
+          ticketPrice: TICKET_PRICE,
+          donationAmount: donation,
+          totalAmount,
+        },
+      });
+
+      return { order };
     });
 
-    return NextResponse.json({ orderCode: order.orderCode }, { status: 201 });
+    if ("error" in result) {
+      return NextResponse.json({ message: result.error }, { status: result.status });
+    }
+
+    return NextResponse.json({ orderCode: result.order.orderCode }, { status: 201 });
   } catch (error) {
     console.error("Order creation error:", error);
     return NextResponse.json({ message: "Lỗi máy chủ nội bộ" }, { status: 500 });

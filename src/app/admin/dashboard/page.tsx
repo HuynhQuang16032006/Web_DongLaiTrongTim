@@ -24,6 +24,8 @@ import {
   Search,
   X,
   Filter,
+  Download,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
@@ -50,11 +52,13 @@ interface OrderRecord {
   customerPhone: string;
   customerEmail: string;
   ticketQuantity: number;
+  ticketPrice?: number;
   totalAmount?: number;
   donationAmount?: number;
   status: string;
   checkedInCount: number;
   confirmedByName?: string | null;
+  createdAt?: string;
   checkinLogs?: CheckinLog[];
   foodOrders?: FoodOrderItem[];
 }
@@ -109,6 +113,9 @@ export default function AdminDashboard() {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [checkinFilter, setCheckinFilter] = useState<CheckinFilter>("ALL");
+  const [resendOrder, setResendOrder] = useState<OrderRecord | null>(null);
+  const [resendEmail, setResendEmail] = useState("");
+  const [resending, setResending] = useState(false);
   const hasLoadedRef = useRef(false);
   const router = useRouter();
 
@@ -171,6 +178,146 @@ export default function AdminDashboard() {
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Không thể xóa");
     }
+  };
+
+  const openResendModal = (order: OrderRecord) => {
+    setResendOrder(order);
+    setResendEmail(order.customerEmail);
+  };
+
+  const handleResendTicket = async (e: React.FormEvent) => {
+    if (!resendOrder) return;
+    e.preventDefault();
+    setResending(true);
+
+    try {
+      const res = await axios.post(`/api/admin/orders/${resendOrder.id}/resend-ticket`, {
+        customerEmail: resendEmail.trim(),
+      });
+      toast.success(res.data.message || "Đã gửi lại email vé thành công!");
+      setResendOrder(null);
+      fetchData(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Không thể gửi lại email vé");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const ordersToExport = filteredOrders;
+    if (ordersToExport.length === 0) {
+      toast.error("Không có dữ liệu đơn hàng nào để xuất!");
+      return;
+    }
+
+    const csvEscape = (value: unknown) => {
+      const str = String(value ?? "");
+      if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = [
+      "Mã vé",
+      "Họ và tên",
+      "Số điện thoại",
+      "Email",
+      "Số lượng vé",
+      "Tiền vé (VNĐ)",
+      "Quyên góp thêm (VNĐ)",
+      "Tổng cộng (VNĐ)",
+      "Trạng thái đơn",
+      "Duyệt tay bởi",
+      "Đã check-in",
+      "Chi tiết người check-in",
+      "Gọi món",
+      "Thời gian đặt",
+    ];
+
+    const statusLabelMap: Record<string, string> = {
+      PENDING: "Chờ thanh toán",
+      PAID: "Đã thanh toán",
+      CHECKED_IN: "Đã check-in toàn bộ",
+      EXPIRED: "Hết hạn",
+      CANCELLED: "Đã hủy",
+    };
+
+    const rows = ordersToExport.map((order) => {
+      const checkinGrouped: { adminName: string; count: number }[] = [];
+      for (const log of order.checkinLogs || []) {
+        const found = checkinGrouped.find((x) => x.adminName === log.adminName);
+        if (found) found.count += log.count;
+        else checkinGrouped.push({ adminName: log.adminName, count: log.count });
+      }
+      const checkinSummary =
+        checkinGrouped.length > 0
+          ? checkinGrouped.map((x) => `${x.adminName} (${x.count})`).join("; ")
+          : order.checkedInCount > 0
+          ? `${order.checkedInCount}/${order.ticketQuantity}`
+          : "Chưa check-in";
+
+      let pendingDrinks = 0;
+      const deliveredDrinks: Record<string, number> = {};
+      for (const fo of order.foodOrders || []) {
+        let qty = 0;
+        try {
+          const items = JSON.parse(fo.items);
+          qty = items.reduce((s: number, it: { quantity: number }) => s + (it.quantity || 0), 0);
+        } catch {}
+        if (qty <= 0) continue;
+        if (fo.status === "DELIVERED") {
+          const name = fo.deliveredByName || "Admin";
+          deliveredDrinks[name] = (deliveredDrinks[name] || 0) + qty;
+        } else {
+          pendingDrinks += qty;
+        }
+      }
+      const foodParts: string[] = [];
+      for (const [adminName, qty] of Object.entries(deliveredDrinks)) {
+        foodParts.push(`${adminName} - Đã giao ${qty} món`);
+      }
+      if (pendingDrinks > 0) {
+        foodParts.push(`Chờ giao ${pendingDrinks} món`);
+      }
+      const foodSummary = foodParts.length > 0 ? foodParts.join("; ") : "Chưa gọi";
+
+      const ticketMoney = order.ticketQuantity * (order.ticketPrice || 89000);
+      const donationMoney = order.donationAmount || 0;
+      const totalMoney = order.totalAmount ?? ticketMoney + donationMoney;
+
+      return [
+        order.orderCode,
+        order.customerName,
+        `'${order.customerPhone}`,
+        order.customerEmail,
+        order.ticketQuantity,
+        ticketMoney,
+        donationMoney,
+        totalMoney,
+        statusLabelMap[order.status] || order.status,
+        order.confirmedByName || (order.status === "PAID" || order.status === "CHECKED_IN" ? "Tự động (SePay)" : ""),
+        `${order.checkedInCount}/${order.ticketQuantity}`,
+        checkinSummary,
+        foodSummary,
+        order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "",
+      ].map(csvEscape);
+    });
+
+    const csvContent = "\uFEFF" + [headers.map(csvEscape).join(","), ...rows.map((r) => r.join(","))].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `danh-sach-khach-DLTT2027-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast.success(`Đã xuất ${ordersToExport.length} đơn hàng ra file Excel (.csv)!`);
   };
 
   const allOrders = data?.orders || [];
@@ -460,6 +607,12 @@ export default function AdminDashboard() {
                 >
                   <UserCog size={16} /> Tài khoản
                 </Link>
+                <button
+                  onClick={handleExportCsv}
+                  className="flex items-center gap-2 px-4 py-2 bg-teal-600 rounded-lg text-white font-medium hover:bg-teal-700 transition-colors shadow-sm text-sm"
+                >
+                  <Download size={16} /> Xuất Excel
+                </button>
               </>
             )}
             <button
@@ -655,6 +808,14 @@ export default function AdminDashboard() {
                               <MailCheck size={14} /> Xác nhận tiền
                             </button>
                           )}
+                          {(order.status === "PAID" || order.status === "CHECKED_IN") && (
+                            <button
+                              onClick={() => openResendModal(order)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 transition-colors"
+                            >
+                              <Send size={13} /> Gửi lại vé
+                            </button>
+                          )}
                           <button
                             onClick={() => deleteOrder(order.id)}
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white rounded-lg text-xs font-medium hover:bg-red-700 transition-colors"
@@ -694,6 +855,68 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Modal Sửa Email & Gửi lại vé (Super Admin) */}
+      {resendOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-warm-sand p-6 md:p-8 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              type="button"
+              onClick={() => setResendOrder(null)}
+              className="absolute top-5 right-5 p-2 rounded-full text-warm-brown hover:bg-warm-sand/40"
+              aria-label="Đóng"
+            >
+              <X size={20} />
+            </button>
+
+            <h2 className="text-2xl font-playfair font-bold text-warm-dark mb-1">
+              Sửa Email &amp; Gửi lại vé
+            </h2>
+            <p className="text-sm text-warm-brown mb-5">
+              Khách: <strong className="text-warm-dark">{resendOrder.customerName}</strong> • Mã{" "}
+              <span className="font-mono font-semibold text-warm-orange">{resendOrder.orderCode}</span>
+            </p>
+
+            <form onSubmit={handleResendTicket} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-warm-dark mb-1">
+                  Email nhận vé (có thể sửa nếu khách nhập sai)
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={resendEmail}
+                  onChange={(e) => setResendEmail(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-warm-sand bg-warm-cream/40 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 text-warm-dark"
+                />
+              </div>
+
+              <p className="text-xs text-warm-brown">
+                Hệ thống sẽ cập nhật email mới vào đơn hàng (nếu bạn có chỉnh sửa) và gửi lại ảnh vé
+                kèm mã QR ngay lập tức.
+              </p>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setResendOrder(null)}
+                  className="flex-1 py-3 rounded-xl border border-warm-sand text-warm-dark font-medium hover:bg-warm-cream transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={resending}
+                  className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {resending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                  {resending ? "Đang gửi..." : "Gửi lại vé"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Đổi mật khẩu (bắt buộc nếu lần đầu dùng MK mặc định) */}
       <ChangePasswordModal
