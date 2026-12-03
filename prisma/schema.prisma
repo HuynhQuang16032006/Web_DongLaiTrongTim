@@ -12,36 +12,57 @@ datasource db {
 }
 
 model Order {
-  id             String   @id @default(cuid())
-  orderCode      String   @unique
-  customerName   String
-  customerPhone  String
-  customerEmail  String
-  ticketQuantity Int
-  ticketPrice    Int      @default(89000)
-  donationAmount Int      @default(0)
-  totalAmount    Int
-  status         String   @default("PENDING") // PENDING, PAID, EXPIRED
-  checkedInCount Int      @default(0) // Số lượng khách đã đến
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  foodOrders     FoodOrder[]
+  id              String       @id @default(cuid())
+  orderCode       String       @unique
+  customerName    String
+  customerPhone   String
+  customerEmail   String
+  ticketQuantity  Int
+  ticketPrice     Int          @default(89000)
+  donationAmount  Int          @default(0)
+  totalAmount     Int
+  status          String       @default("PENDING") // PENDING, PAID, CHECKED_IN, EXPIRED
+  checkedInCount  Int          @default(0) // Số lượng khách đã đến
+  confirmedByName String?      // Tên Admin xác nhận tiền thủ công (nếu có)
+  confirmedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  foodOrders      FoodOrder[]
+  checkinLogs     CheckinLog[]
+}
+
+model CheckinLog {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  adminId   String?
+  adminName String
+  count     Int
+  createdAt DateTime @default(now())
 }
 
 model FoodOrder {
-  id          String   @id @default(cuid())
-  orderCode   String
-  order       Order    @relation(fields: [orderCode], references: [orderCode])
-  tableNumber String
-  items       String   // JSON string of ordered items
-  totalAmount Int
-  status      String   @default("PENDING") // PENDING, DELIVERED
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String    @id @default(cuid())
+  orderCode       String
+  order           Order     @relation(fields: [orderCode], references: [orderCode], onDelete: Cascade)
+  tableNumber     String
+  items           String    // JSON string of ordered items
+  totalAmount     Int
+  status          String    @default("PENDING") // PENDING, DELIVERED
+  deliveredById   String?
+  deliveredByName String?
+  deliveredAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 model Admin {
-  id       String @id @default(cuid())
-  username String @unique
-  password String
+  id                 String   @id @default(cuid())
+  username           String   @unique
+  password           String
+  displayName        String   @default("Admin")
+  role               String   @default("STAFF") // SUPER_ADMIN, STAFF
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
 }

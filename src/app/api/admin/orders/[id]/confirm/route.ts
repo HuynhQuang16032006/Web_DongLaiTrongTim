@@ -1,24 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import jwt from "jsonwebtoken";
 import { sendTicketEmail } from "@/lib/email";
-
-const JWT_SECRET = process.env.JWT_SECRET || "dongband-secret-key-2027";
-
-function isAuthenticated(req: Request) {
-  const token = req.headers.get("cookie")?.split("admin_token=")[1]?.split(";")[0];
-  if (!token) return false;
-  try {
-    jwt.verify(token, JWT_SECRET);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
+import {
+  getAuthenticatedAdmin,
+  isSuperAdmin,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/admin-auth";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!isAuthenticated(req)) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const admin = await getAuthenticatedAdmin(req);
+  if (!admin) return unauthorizedResponse();
+  if (!isSuperAdmin(admin)) {
+    return forbiddenResponse("Chỉ Super Admin mới có quyền xác nhận thanh toán");
   }
 
   try {
@@ -29,13 +23,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ message: "Không tìm thấy đơn hàng" }, { status: 404 });
     }
 
-    if (order.status === "PAID") {
+    if (order.status === "PAID" || order.status === "CHECKED_IN") {
       return NextResponse.json({ message: "Đơn hàng đã được xác nhận trước đó" }, { status: 400 });
     }
 
     const updatedOrder = await prisma.order.update({
       where: { id },
-      data: { status: "PAID" },
+      data: {
+        status: "PAID",
+        confirmedByName: admin.displayName,
+        confirmedAt: new Date(),
+      },
     });
 
     // Send confirmation email
@@ -43,7 +41,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await sendTicketEmail(updatedOrder);
     } catch (emailError) {
       console.error("Gửi email thất bại:", emailError);
-      // We still return success but maybe note that email failed
     }
 
     return NextResponse.json({ success: true, order: updatedOrder }, { status: 200 });

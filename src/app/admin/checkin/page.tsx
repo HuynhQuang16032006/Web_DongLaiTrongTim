@@ -1,42 +1,72 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import axios from "axios";
-import { QrCode, Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2 } from "lucide-react";
+import { Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Html5QrcodeScanner } from "html5-qrcode";
+import ChangePasswordModal from "@/components/ChangePasswordModal";
+
+interface CurrentAdmin {
+  id: string;
+  username: string;
+  displayName: string;
+  role: "SUPER_ADMIN" | "STAFF";
+  mustChangePassword: boolean;
+}
 
 export default function CheckinPage() {
+  const [currentAdmin, setCurrentAdmin] = useState<CurrentAdmin | null>(null);
   const [orderCode, setOrderCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  
-  // Thông tin vé sau khi kiểm tra
   const [orderInfo, setOrderInfo] = useState<any>(null);
-  
-  // Số lượng khách thực tế có mặt lúc này
   const [checkinCount, setCheckinCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const router = useRouter();
 
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const handleCheckTicketRef = useRef<any>(null);
+
+  const fetchMe = useCallback(async () => {
+    try {
+      const res = await axios.get(`/api/admin/me?t=${Date.now()}`);
+      setCurrentAdmin(res.data.admin);
+    } catch {
+      router.push("/admin");
+    }
+  }, [router]);
+
+  useEffect(() => {
+    fetchMe();
+  }, [fetchMe]);
+
+  const handleLogout = async () => {
+    try {
+      await axios.post("/api/admin/logout");
+    } catch {}
+    router.push("/admin");
+  };
 
   const handleCheckTicket = async (e?: React.FormEvent, scannedCode?: string) => {
     if (e) e.preventDefault();
     const codeToSearch = scannedCode || orderCode;
     if (!codeToSearch) return;
-    
+
     setLoading(true);
     setError("");
     setOrderInfo(null);
     setSuccessMsg("");
 
     try {
-      const res = await axios.get(`/api/admin/checkin?code=${codeToSearch.toUpperCase()}&t=${new Date().getTime()}`);
+      const res = await axios.get(
+        `/api/admin/checkin?code=${codeToSearch.trim().toUpperCase()}&t=${Date.now()}`
+      );
       setOrderInfo(res.data);
       const available = res.data.ticketQuantity - res.data.checkedInCount;
-      setCheckinCount(available);
+      setCheckinCount(Math.max(1, available));
     } catch (err: any) {
       if (err.response?.status === 401) {
         window.location.href = "/admin";
@@ -48,33 +78,31 @@ export default function CheckinPage() {
     }
   };
 
-  // Update ref to latest function
   handleCheckTicketRef.current = handleCheckTicket;
 
   useEffect(() => {
-    // Khởi tạo máy quét QR
     scannerRef.current = new Html5QrcodeScanner(
       "qr-reader",
       { fps: 10, qrbox: { width: 250, height: 250 }, rememberLastUsedCamera: true },
       false
     );
 
-    scannerRef.current.render((decodedText) => {
-      setOrderCode(decodedText);
-      if (scannerRef.current && scannerRef.current.getState() !== 3) {
-        try {
-          scannerRef.current.pause(true); // Tạm dừng sau khi quét được
-        } catch (e) {
-          console.error("Lỗi khi pause scanner", e);
+    scannerRef.current.render(
+      (decodedText) => {
+        setOrderCode(decodedText);
+        if (scannerRef.current && scannerRef.current.getState() !== 3) {
+          try {
+            scannerRef.current.pause(true);
+          } catch (e) {
+            console.error("Lỗi khi pause scanner", e);
+          }
         }
-      }
-      // Tự động tìm kiếm khi quét được
-      if (handleCheckTicketRef.current) {
-        handleCheckTicketRef.current(undefined, decodedText);
-      }
-    }, (err) => {
-      // Bỏ qua lỗi quét liên tục
-    });
+        if (handleCheckTicketRef.current) {
+          handleCheckTicketRef.current(undefined, decodedText);
+        }
+      },
+      () => {}
+    );
 
     return () => {
       if (scannerRef.current) {
@@ -89,14 +117,18 @@ export default function CheckinPage() {
     setError("");
 
     try {
-      const res = await axios.post("/api/admin/checkin", { 
-        orderCode: orderCode.toUpperCase(),
-        checkinCount
+      const res = await axios.post("/api/admin/checkin", {
+        orderCode: orderCode.trim().toUpperCase(),
+        checkinCount,
       });
       setSuccessMsg(res.data.message);
       setOrderInfo(null);
-      setOrderCode(""); // Reset để quét người tiếp theo
+      setOrderCode("");
     } catch (err: any) {
+      if (err.response?.status === 401) {
+        router.push("/admin");
+        return;
+      }
       setError(err.response?.data?.message || "Lỗi không xác định");
     } finally {
       setSubmitting(false);
@@ -107,6 +139,7 @@ export default function CheckinPage() {
     setSuccessMsg("");
     setOrderInfo(null);
     setOrderCode("");
+    setError("");
     if (scannerRef.current) {
       try {
         scannerRef.current.resume();
@@ -116,31 +149,47 @@ export default function CheckinPage() {
     }
   };
 
+  // Nhóm lịch sử check-in theo tên Admin để dễ theo dõi trên màn hình soát vé
+  const groupedLogs: { adminName: string; count: number }[] = [];
+  if (orderInfo?.checkinLogs) {
+    for (const log of orderInfo.checkinLogs) {
+      const existing = groupedLogs.find((item) => item.adminName === log.adminName);
+      if (existing) existing.count += log.count;
+      else groupedLogs.push({ adminName: log.adminName, count: log.count });
+    }
+  }
+
   return (
     <div className="min-h-screen bg-warm-cream p-6 pb-20">
       <div className="max-w-xl mx-auto space-y-8">
-        
         <div className="flex items-center gap-4">
-          <Link href="/admin/dashboard" className="p-2 bg-white rounded-full shadow-sm text-warm-dark hover:bg-warm-sand">
+          <Link
+            href="/admin/dashboard"
+            className="p-2 bg-white rounded-full shadow-sm text-warm-dark hover:bg-warm-sand"
+          >
             <ArrowLeft size={20} />
           </Link>
           <div>
             <h1 className="text-3xl font-playfair font-bold text-warm-dark">Kiểm soát vé</h1>
-            <p className="text-warm-brown text-sm">Quét mã QR hoặc nhập mã thủ công</p>
+            <p className="text-warm-brown text-sm">
+              {currentAdmin
+                ? `Đang check-in với tên: ${currentAdmin.displayName}`
+                : "Quét mã QR hoặc nhập mã thủ công"}
+            </p>
           </div>
         </div>
 
         <div className="bg-white p-8 rounded-3xl shadow-sm border border-warm-sand">
-          
-          <div className={(!orderInfo && !successMsg) ? "block" : "hidden"}>
-            {/* QR Scanner */}
+          <div className={!orderInfo && !successMsg ? "block" : "hidden"}>
             <div className="mb-8 rounded-xl overflow-hidden border-2 border-warm-sand">
               <div id="qr-reader" className="w-full"></div>
             </div>
 
             <form onSubmit={handleCheckTicket} className="space-y-4">
               <div>
-                <label className="block text-left text-sm font-medium text-warm-dark mb-1">Mã vé (VD: DLTT123456)</label>
+                <label className="block text-left text-sm font-medium text-warm-dark mb-1">
+                  Mã vé (VD: DLTT123456)
+                </label>
                 <div className="relative">
                   <input
                     type="text"
@@ -150,7 +199,11 @@ export default function CheckinPage() {
                     value={orderCode}
                     onChange={(e) => setOrderCode(e.target.value)}
                   />
-                  <button type="submit" disabled={loading} className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-warm-dark text-white rounded-lg hover:bg-black transition-colors disabled:opacity-50 flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-warm-dark text-white rounded-lg hover:bg-black transition-colors disabled:opacity-50 flex items-center gap-2"
+                  >
                     {loading ? <Loader2 size={20} className="animate-spin" /> : <Search size={20} />}
                   </button>
                 </div>
@@ -158,7 +211,6 @@ export default function CheckinPage() {
             </form>
           </div>
 
-          {/* Info Screen */}
           {orderInfo && (
             <div className="space-y-6 animate-in slide-in-from-bottom-4 mt-6">
               <div className="text-center pb-6 border-b border-warm-sand">
@@ -178,6 +230,24 @@ export default function CheckinPage() {
                 </div>
               </div>
 
+              {groupedLogs.length > 0 && (
+                <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-blue-800">
+                    Lịch sử check-in trước đó
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {groupedLogs.map((log) => (
+                      <span
+                        key={log.adminName}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white text-blue-900 border border-blue-200"
+                      >
+                        {log.adminName} - Checkin {log.count}/{orderInfo.ticketQuantity}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {orderInfo.ticketQuantity - orderInfo.checkedInCount > 0 ? (
                 <div className="bg-warm-orange/10 p-6 rounded-2xl border border-warm-orange/20 space-y-4">
                   <div className="flex items-center justify-between">
@@ -185,16 +255,16 @@ export default function CheckinPage() {
                       <Users size={18} className="text-warm-orange" />
                       Số khách ĐANG CÓ MẶT (bây giờ)
                     </label>
-                    <input 
-                      type="number" 
-                      min="1" 
+                    <input
+                      type="number"
+                      min="1"
                       max={orderInfo.ticketQuantity - orderInfo.checkedInCount}
                       value={checkinCount}
                       onChange={(e) => setCheckinCount(parseInt(e.target.value) || 1)}
                       className="w-20 text-center px-3 py-2 rounded-lg border border-warm-orange focus:outline-none focus:ring-2 focus:ring-warm-orange text-lg font-bold"
                     />
                   </div>
-                  <button 
+                  <button
                     onClick={submitCheckin}
                     disabled={submitting}
                     className="w-full py-3 bg-warm-orange text-white font-bold rounded-xl hover:bg-warm-brown transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
@@ -209,7 +279,7 @@ export default function CheckinPage() {
                 </div>
               )}
 
-              <button 
+              <button
                 onClick={handleResumeScanner}
                 className="w-full py-3 text-warm-brown font-medium hover:text-warm-dark transition-colors"
               >
@@ -229,7 +299,7 @@ export default function CheckinPage() {
             <div className="mt-6 p-6 rounded-2xl bg-green-50 text-green-800 border border-green-200 text-center space-y-4">
               <CheckCircle2 size={48} className="mx-auto text-green-500" />
               <p className="font-bold text-lg">{successMsg}</p>
-              <button 
+              <button
                 onClick={handleResumeScanner}
                 className="px-6 py-2 bg-green-600 text-white rounded-full text-sm font-medium hover:bg-green-700 transition-colors"
               >
@@ -239,6 +309,16 @@ export default function CheckinPage() {
           )}
         </div>
       </div>
+
+      {currentAdmin && (
+        <ChangePasswordModal
+          open={currentAdmin.mustChangePassword}
+          forced
+          adminName={`${currentAdmin.displayName} (${currentAdmin.username})`}
+          onSuccess={fetchMe}
+          onLogout={handleLogout}
+        />
+      )}
     </div>
   );
 }

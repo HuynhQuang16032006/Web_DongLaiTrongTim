@@ -1,53 +1,75 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import jwt from "jsonwebtoken";
+import { getAuthenticatedAdmin, unauthorizedResponse } from "@/lib/admin-auth";
 
-export const dynamic = 'force-dynamic';
-
-const JWT_SECRET = process.env.JWT_SECRET || "dongband-secret-key-2027";
-
-function isAuthenticated(req: Request) {
-  const token = req.headers.get("cookie")?.split("admin_token=")[1]?.split(";")[0];
-  if (!token) return false;
-  try {
-    jwt.verify(token, JWT_SECRET);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
+export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  if (!isAuthenticated(req)) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const admin = await getAuthenticatedAdmin(req);
+  if (!admin) {
+    return unauthorizedResponse();
   }
 
   try {
     const orders = await prisma.foodOrder.findMany({
       where: { status: "PENDING" },
-      orderBy: { createdAt: "asc" }, // Cũ nhất lên trước để làm trước
-      include: { order: { select: { customerName: true } } }
+      orderBy: { createdAt: "asc" },
+      include: { order: { select: { customerName: true } } },
     });
 
-    return NextResponse.json(orders, { status: 200 });
+    return NextResponse.json({ orders, currentAdmin: admin }, { status: 200 });
   } catch (error) {
+    console.error("Error fetching kitchen orders:", error);
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
-  if (!isAuthenticated(req)) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const admin = await getAuthenticatedAdmin(req);
+  if (!admin) {
+    return unauthorizedResponse();
   }
 
   try {
     const { id } = await req.json();
-    const updated = await prisma.foodOrder.update({
-      where: { id },
-      data: { status: "DELIVERED" }
+    if (!id) {
+      return NextResponse.json({ message: "Thiếu mã đơn nước" }, { status: 400 });
+    }
+
+    // Cập nhật có điều kiện status = PENDING để tránh 2 admin bấm xác nhận trùng 1 đơn
+    const updateResult = await prisma.foodOrder.updateMany({
+      where: { id, status: "PENDING" },
+      data: {
+        status: "DELIVERED",
+        deliveredById: admin.id,
+        deliveredByName: admin.displayName,
+        deliveredAt: new Date(),
+      },
     });
-    return NextResponse.json({ success: true }, { status: 200 });
+
+    if (updateResult.count === 0) {
+      const existing = await prisma.foodOrder.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ message: "Không tìm thấy đơn nước" }, { status: 404 });
+      }
+      return NextResponse.json(
+        {
+          message: `Đơn này đã được ${existing.deliveredByName || "admin khác"} xác nhận giao trước đó!`,
+          alreadyDelivered: true,
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        deliveredByName: admin.displayName,
+      },
+      { status: 200 }
+    );
   } catch (error) {
+    console.error("Error confirming kitchen delivery:", error);
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
   }
 }
