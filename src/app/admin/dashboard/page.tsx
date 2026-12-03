@@ -72,7 +72,7 @@ interface DashboardData {
     totalCheckedIn: number;
     totalDonations?: number;
     totalRevenue?: number;
-    foodStats?: Record<string, number>;
+    foodStats?: Record<string, { total: number; delivered: number; pending: number }>;
   };
 }
 
