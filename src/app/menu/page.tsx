@@ -100,6 +100,7 @@ export default function MenuPage() {
   } | null>(null);
   
   const [tableNumber, setTableNumber] = useState("");
+  const [tableFromQr, setTableFromQr] = useState(false);
   const [cart, setCart] = useState<{ id: number; quantity: number; note: string }[]>([]);
   
   const [loadingCode, setLoadingCode] = useState(false);
@@ -112,6 +113,17 @@ export default function MenuPage() {
     const savedCode = localStorage.getItem("orderCode");
     if (savedCode) {
       setOrderCode(savedCode);
+    }
+
+    // Tự động điền số bàn khi khách quét mã QR gắn trên bàn (VD: /menu?table=A1)
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tableParam = params.get("table");
+      if (tableParam && tableParam.trim().length > 0) {
+        const cleaned = tableParam.trim().replace(/^bàn\s+/i, "").toUpperCase();
+        setTableNumber(cleaned);
+        setTableFromQr(true);
+      }
     }
   }, []);
 
@@ -197,13 +209,15 @@ export default function MenuPage() {
       return { id: item.id, name: p?.name, quantity: item.quantity, category: p?.category, note: item.note };
     });
 
+    const cleanedTable = tableNumber.trim().replace(/^bàn\s+/i, "");
+
     try {
       await axios.post("/api/orders/food", {
         orderCode: orderCode.toUpperCase(),
-        tableNumber,
+        tableNumber: cleanedTable,
         items: itemsDetail
       });
-      setSuccess({ tableNumber });
+      setSuccess({ tableNumber: cleanedTable });
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Lỗi đặt món. Vui lòng thử lại.");
     } finally {
@@ -319,13 +333,23 @@ export default function MenuPage() {
         {ticketInfo && ticketInfo.availableFree > 0 && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-warm-sand">
-              <label className="block text-sm font-medium text-warm-dark mb-2">Bạn đang ngồi ở đâu?</label>
+              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                <label className="block text-sm font-medium text-warm-dark">Bạn đang ngồi ở bàn nào?</label>
+                {tableFromQr && tableNumber && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <CheckCircle2 size={12} /> Đã tự điền từ QR: Bàn {tableNumber}
+                  </span>
+                )}
+              </div>
               <input 
                 type="text" 
-                placeholder="VD: Bàn 5, hoặc Hàng ghế 2..." 
+                placeholder="VD: A1, B5..." 
                 value={tableNumber} 
-                onChange={(e) => setTableNumber(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-warm-sand focus:border-warm-orange outline-none"
+                onChange={(e) => {
+                  setTableNumber(e.target.value);
+                  setTableFromQr(false);
+                }}
+                className="w-full px-4 py-3 rounded-xl border border-warm-sand focus:border-warm-orange outline-none font-semibold text-warm-dark"
               />
             </div>
 
