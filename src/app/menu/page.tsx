@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import Link from "next/link";
 import axios from "axios";
-import { Coffee, Plus, Minus, CheckCircle2, ArrowRight, Ticket, Loader2, QrCode } from "lucide-react";
-import { Html5QrcodeScanner } from "html5-qrcode";
+import { Coffee, Plus, Minus, CheckCircle2, ArrowRight, Ticket, Loader2, Home } from "lucide-react";
 import { toast } from "sonner";
+import VietnameseQrScanner from "@/components/VietnameseQrScanner";
 
 // Đầy đủ menu quán NOW Coffee & Tea
 const MENU_ITEMS = [
@@ -106,8 +107,6 @@ export default function MenuPage() {
   const [loadingCode, setLoadingCode] = useState(false);
   const [loadingSubmit, setLoadingSubmit] = useState(false);
   const [success, setSuccess] = useState<{ tableNumber: string } | null>(null);
-  const [showScanner, setShowScanner] = useState(false);
-  const checkTicketCodeRef = useRef<any>(null);
 
   useEffect(() => {
     const savedCode = localStorage.getItem("orderCode");
@@ -128,13 +127,16 @@ export default function MenuPage() {
   }, []);
 
   const checkTicketCode = async (scannedCode?: string) => {
-    const codeToSearch = scannedCode || orderCode;
-    if (!codeToSearch) return;
+    const raw = (scannedCode || orderCode).trim();
+    if (!raw) return;
+    const match = raw.match(/DLTT[a-zA-Z0-9]{6}/i);
+    const codeToSearch = (match ? match[0] : raw).toUpperCase();
+    setOrderCode(codeToSearch);
     setLoadingCode(true);
     try {
-      const res = await axios.get(`/api/orders/food?code=${codeToSearch.toUpperCase()}`);
+      const res = await axios.get(`/api/orders/food?code=${encodeURIComponent(codeToSearch)}`);
       setTicketInfo(res.data);
-      localStorage.setItem("orderCode", codeToSearch.toUpperCase());
+      localStorage.setItem("orderCode", codeToSearch);
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Mã vé không hợp lệ");
       setTicketInfo(null);
@@ -142,31 +144,6 @@ export default function MenuPage() {
       setLoadingCode(false);
     }
   };
-
-  checkTicketCodeRef.current = checkTicketCode;
-
-  useEffect(() => {
-    if (showScanner) {
-      const scanner = new Html5QrcodeScanner(
-        "qr-reader-menu",
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        false
-      );
-
-      scanner.render((decodedText) => {
-        setOrderCode(decodedText);
-        setShowScanner(false);
-        scanner.clear();
-        if (checkTicketCodeRef.current) {
-          checkTicketCodeRef.current(decodedText);
-        }
-      }, () => {});
-
-      return () => {
-        scanner.clear().catch(console.error);
-      };
-    }
-  }, [showScanner]);
 
   const currentTotalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -239,12 +216,26 @@ export default function MenuPage() {
             Nhân viên sẽ sớm mang nước ra cho bạn nhé. Chúc bạn có một đêm nhạc tuyệt vời!
           </p>
           
-          <button 
-            onClick={() => { setSuccess(null); setCart([]); setTicketInfo(null); setOrderCode(""); }} 
-            className="px-6 py-3 bg-warm-dark hover:bg-black text-white rounded-full font-medium w-full transition-colors"
-          >
-            Quay lại trang chủ
-          </button>
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSuccess(null);
+                setCart([]);
+                setTicketInfo(null);
+                setOrderCode("");
+              }}
+              className="px-6 py-3.5 bg-warm-orange hover:bg-warm-brown text-white rounded-full font-semibold w-full transition-colors flex items-center justify-center gap-2 shadow-md"
+            >
+              <Ticket size={18} /> Gọi thêm cho mã vé khác
+            </button>
+            <Link
+              href="/"
+              className="px-6 py-3 bg-warm-cream hover:bg-warm-sand text-warm-dark border border-warm-sand rounded-full font-medium w-full transition-colors flex items-center justify-center gap-2"
+            >
+              <Home size={18} /> Về trang chủ
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -264,35 +255,41 @@ export default function MenuPage() {
         {/* Xác thực vé */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-warm-sand space-y-4">
           {!ticketInfo ? (
-            <div>
-              <label className="block text-sm font-medium text-warm-dark mb-2">Nhập Mã Vé của bạn để chọn nước</label>
-              
-              {showScanner ? (
-                <div className="mb-4 rounded-xl overflow-hidden border-2 border-warm-sand bg-white">
-                  <div id="qr-reader-menu" className="w-full"></div>
-                  <button onClick={() => setShowScanner(false)} className="w-full py-3 bg-warm-cream text-warm-dark font-medium text-sm text-center border-t border-warm-sand hover:bg-warm-sand transition-colors">
-                    Đóng máy quét
-                  </button>
-                </div>
-              ) : (
-                <button onClick={() => setShowScanner(true)} className="w-full mb-4 py-3 bg-warm-cream border border-warm-sand text-warm-dark rounded-xl flex items-center justify-center gap-2 hover:bg-warm-sand transition-colors font-medium">
-                  <QrCode size={18} /> Quét mã QR trên vé
-                </button>
-              )}
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-warm-dark mb-1">
+                  Xác nhận mã vé để chọn nước miễn phí
+                </h2>
+                <p className="text-xs sm:text-sm text-warm-brown">
+                  Chọn ảnh vé đã lưu trong Album ảnh của bạn, quét mã QR bằng Camera hoặc nhập mã vé bên dưới.
+                </p>
+              </div>
+
+              <VietnameseQrScanner
+                mode="album-first"
+                onScanSuccess={(decodedText) => checkTicketCode(decodedText)}
+              />
+
+              <div className="flex items-center gap-3 pt-1">
+                <div className="h-px bg-warm-sand flex-1" />
+                <span className="text-xs text-warm-brown font-medium">Hoặc nhập mã thủ công</span>
+                <div className="h-px bg-warm-sand flex-1" />
+              </div>
 
               <div className="flex flex-col sm:flex-row gap-2">
                 <input 
                   type="text" 
-                  placeholder="Hoặc nhập mã (VD: DLTT...)" 
+                  placeholder="Nhập mã vé (VD: DLTT...)" 
                   value={orderCode} 
                   onChange={(e) => setOrderCode(e.target.value)}
-                  className="flex-1 px-4 py-3 rounded-xl border border-warm-sand uppercase focus:border-warm-orange outline-none font-mono text-sm"
+                  className="flex-1 px-4 py-3 rounded-xl border border-warm-sand uppercase focus:border-warm-orange outline-none font-mono text-base sm:text-sm"
                   onKeyDown={(e) => e.key === 'Enter' && checkTicketCode()}
                 />
                 <button 
+                  type="button"
                   onClick={() => checkTicketCode()}
                   disabled={loadingCode || !orderCode}
-                  className="px-6 py-3 bg-warm-dark text-white rounded-xl hover:bg-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
+                  className="px-6 py-3 bg-warm-dark text-white rounded-xl hover:bg-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shrink-0 whitespace-nowrap font-medium"
                 >
                   {loadingCode ? <Loader2 size={18} className="animate-spin" /> : <Ticket size={18} />}
                   Tiếp tục

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import axios from "axios";
 import {
   Search,
@@ -18,8 +18,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Html5QrcodeScanner } from "html5-qrcode";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
+import VietnameseQrScanner from "@/components/VietnameseQrScanner";
 import { playSuccessBeep, playErrorBeep } from "@/lib/sound";
 
 interface CurrentAdmin {
@@ -80,11 +80,6 @@ export default function CheckinPage() {
   const [successMsg, setSuccessMsg] = useState("");
   const router = useRouter();
 
-  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
-  const handleQrScanRef = useRef<((decodedText: string) => void) | null>(null);
-  const allPaidOrdersRef = useRef<CheckinOrder[]>([]);
-  allPaidOrdersRef.current = allPaidOrders;
-
   const fetchMe = useCallback(async () => {
     try {
       const res = await axios.get(`/api/admin/me?t=${Date.now()}`);
@@ -129,24 +124,7 @@ export default function CheckinPage() {
     router.push("/admin");
   };
 
-  const pauseScanner = () => {
-    if (scannerRef.current && scannerRef.current.getState() !== 3) {
-      try {
-        scannerRef.current.pause(true);
-      } catch {}
-    }
-  };
-
-  const resumeScanner = () => {
-    if (scannerRef.current) {
-      try {
-        scannerRef.current.resume();
-      } catch {}
-    }
-  };
-
   const selectOrderForCheckin = useCallback((order: CheckinOrder) => {
-    pauseScanner();
     setOrderInfo(order);
     setSuccessMsg("");
     setError("");
@@ -159,13 +137,12 @@ export default function CheckinPage() {
     }
   }, []);
 
-  // Xử lý khi quét QR bằng camera (hoặc bấm tìm khi gõ đúng trọn mã vé 10 ký tự DLTTxxxxxx)
+  // Xử lý khi quét QR bằng camera / chọn ảnh vé (hoặc bấm Enter khi gõ đủ mã vé 10 ký tự DLTTxxxxxx)
   const lookupExactCode = useCallback(
     async (rawCode: string) => {
       const cleaned = rawCode.trim();
       if (!cleaned) return;
 
-      // Tìm nhanh trong cache trước nếu có dạng DLTTxxxxxx, nhưng vẫn đối chiếu server cho tươi 100%
       setScanningLoading(true);
       setError("");
       setOrderInfo(null);
@@ -184,49 +161,12 @@ export default function CheckinPage() {
         }
         playErrorBeep();
         setError(err.response?.data?.message || "Không tìm thấy vé hợp lệ");
-        resumeScanner();
       } finally {
         setScanningLoading(false);
       }
     },
     [selectOrderForCheckin]
   );
-
-  handleQrScanRef.current = (decodedText: string) => {
-    pauseScanner();
-    lookupExactCode(decodedText);
-  };
-
-  useEffect(() => {
-    scannerRef.current = new Html5QrcodeScanner(
-      "qr-reader",
-      {
-        fps: 10,
-        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-          const boxSize = Math.max(160, Math.min(240, Math.floor(minEdge * 0.72)));
-          return { width: boxSize, height: boxSize };
-        },
-        rememberLastUsedCamera: true,
-      },
-      false
-    );
-
-    scannerRef.current.render(
-      (decodedText) => {
-        if (handleQrScanRef.current) {
-          handleQrScanRef.current(decodedText);
-        }
-      },
-      () => {}
-    );
-
-    return () => {
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(console.error);
-      }
-    };
-  }, []);
 
   // Thống kê nhanh hiển thị trên header
   const stats = useMemo(() => {
@@ -317,7 +257,6 @@ export default function CheckinPage() {
     setSuccessMsg("");
     setOrderInfo(null);
     setError("");
-    resumeScanner();
   };
 
   // Nhóm lịch sử check-in theo tên Admin
@@ -400,9 +339,11 @@ export default function CheckinPage() {
               </span>
             </div>
 
-            <div className="rounded-2xl overflow-hidden border-2 border-warm-sand bg-warm-cream/20">
-              <div id="qr-reader" className="w-full" />
-            </div>
+            <VietnameseQrScanner
+              mode="camera-first"
+              paused={Boolean(orderInfo || successMsg)}
+              onScanSuccess={(decodedText) => lookupExactCode(decodedText)}
+            />
 
             {scanningLoading && (
               <div className="mt-4 p-3 rounded-xl bg-warm-cream flex items-center justify-center gap-2 text-sm text-warm-brown">

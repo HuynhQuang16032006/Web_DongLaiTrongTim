@@ -3,9 +3,19 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Clock, CheckCircle2, XCircle, ArrowRight, Loader2, Download } from "lucide-react";
+import {
+  Clock,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  Loader2,
+  Download,
+  MessageCircle,
+  Phone,
+} from "lucide-react";
 import CopyButton from "./CopyButton";
 import axios from "axios";
+import { toast } from "sonner";
 
 interface OrderData {
   orderCode: string;
@@ -24,6 +34,14 @@ function getInitialStatus(rawStatus: string, createdAt: string): "PENDING" | "PA
   return "PENDING";
 }
 
+function isAppleTouchDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
 export default function CheckoutClient({ order }: { order: OrderData }) {
   const router = useRouter();
   const [status, setStatus] = useState<"PENDING" | "PAID" | "EXPIRED">(() =>
@@ -34,12 +52,15 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
     return Math.max(0, diff);
   });
   const [ticketImgLoaded, setTicketImgLoaded] = useState(false);
+  const [savingTicket, setSavingTicket] = useState(false);
+  const [savingQr, setSavingQr] = useState(false);
 
   const bankName = "MB Bank";
   const accNo = "6070607062006";
   const accName = "HUYNH NHAT QUANG";
   const amount = order.totalAmount;
   const qrUrl = `https://img.vietqr.io/image/MB-${accNo}-compact2.png?amount=${amount}&addInfo=${order.orderCode}&accountName=${encodeURIComponent(accName)}`;
+  const qrDownloadApiUrl = `/api/orders/${order.orderCode}/qr`;
 
   useEffect(() => {
     if (status !== "PENDING") return;
@@ -78,12 +99,79 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
     };
   }, [order.createdAt, order.orderCode, status]);
 
+  /**
+   * Lưu ảnh thông minh cho cả iPhone, Android và Máy tính:
+   * - Trên iPhone/iPad: mở bảng Chia sẻ gốc của iOS để bấm 1 chạm "Lưu hình ảnh" vào thẳng Album Ảnh.
+   * - Trên Android / PC: tải file PNG trực tiếp về máy kèm thông báo xác nhận.
+   */
+  const saveImageToDevice = async ({
+    fetchUrl,
+    filename,
+    shareTitle,
+    successToast,
+    setBusy,
+  }: {
+    fetchUrl: string;
+    filename: string;
+    shareTitle: string;
+    successToast: string;
+    setBusy: (v: boolean) => void;
+  }) => {
+    setBusy(true);
+    try {
+      const response = await fetch(fetchUrl);
+      if (!response.ok) {
+        throw new Error("Không thể tải ảnh lúc này");
+      }
+      const blob = await response.blob();
+      const file = new File([blob], filename, { type: "image/png" });
+
+      // Trên iPhone / iPad: ưu tiên mở Share Sheet để lưu thẳng vào Album Ảnh (Photos)
+      if (
+        isAppleTouchDevice() &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: shareTitle,
+          });
+          toast.success(successToast);
+          return;
+        } catch (shareErr: unknown) {
+          if (shareErr instanceof Error && shareErr.name === "AbortError") {
+            return;
+          }
+          // Nếu Share Sheet gặp lỗi khác thì chuyển xuống tải file trực tiếp
+        }
+      }
+
+      // Android & Máy tính (Windows/Mac): tải file PNG trực tiếp
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+      toast.success(successToast);
+    } catch {
+      toast.error("Không thể tự động tải ảnh. Bạn hãy nhấn giữ trực tiếp lên ảnh để lưu nhé!");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
 
   if (status === "PAID") {
     const ticketUrl = `/api/orders/${order.orderCode}/ticket`;
-    const downloadUrl = `/api/orders/${order.orderCode}/ticket?download=1`;
 
     return (
       <div className="flex-1 p-6 md:p-10 bg-white flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-300">
@@ -96,11 +184,11 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
         <p className="text-warm-brown text-sm md:text-base mb-6 max-w-lg">
           Cảm ơn <strong>{order.customerName}</strong> ({order.ticketQuantity} vé • Mã{" "}
           <span className="font-mono font-semibold text-warm-dark">{order.orderCode}</span>). Vé điện tử đã
-          được gửi đến email của bạn — bạn cũng có thể tải trực tiếp ảnh vé bên dưới để dùng check-in tại cửa!
+          được gửi đến email của bạn — bạn hãy lưu ảnh vé bên dưới về Album ảnh để check-in và gọi nước tại đêm nhạc!
         </p>
 
         {/* Ảnh vé điện tử thật (Phôi vé + Tên + QR) */}
-        <div className="w-full max-w-2xl mb-6 rounded-2xl overflow-hidden border border-warm-sand bg-warm-cream/40 shadow-md p-2 relative">
+        <div className="w-full max-w-2xl mb-3 rounded-2xl overflow-hidden border border-warm-sand bg-warm-cream/40 shadow-md p-2 relative">
           {!ticketImgLoaded && (
             <div className="aspect-[2/1] w-full flex flex-col items-center justify-center gap-2 text-warm-brown">
               <Loader2 size={28} className="animate-spin text-warm-orange" />
@@ -117,15 +205,30 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           />
         </div>
 
+        <p className="text-xs text-warm-brown/80 mb-6">
+          Mẹo trên iPhone: Bạn có thể bấm nút bên dưới rồi chọn <strong>&quot;Lưu hình ảnh&quot;</strong>, hoặc nhấn giữ trực tiếp lên ảnh vé → <strong>Lưu vào Ảnh</strong>.
+        </p>
+
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
-          <a
-            href={downloadUrl}
-            download={`ve-dong-lai-trong-tim-${order.orderCode}.png`}
-            className="w-full sm:w-auto px-7 py-3.5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-md"
-          >
-            <Download size={18} /> Tải ảnh vé về máy
-          </a>
           <button
+            type="button"
+            disabled={savingTicket}
+            onClick={() =>
+              saveImageToDevice({
+                fetchUrl: ticketUrl,
+                filename: `ve-dong-lai-trong-tim-${order.orderCode}.png`,
+                shareTitle: `Vé Đọng Lại Trong Tim - ${order.orderCode}`,
+                successToast: "Vé điện tử đã được tải về máy! Hãy kiểm tra trong Album ảnh hoặc Tải xuống.",
+                setBusy: setSavingTicket,
+              })
+            }
+            className="w-full sm:w-auto px-7 py-3.5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-md disabled:opacity-60"
+          >
+            {savingTicket ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+            {savingTicket ? "Đang lưu ảnh vé..." : "Lưu ảnh vé về Album"}
+          </button>
+          <button
+            type="button"
             onClick={() => router.push("/")}
             className="w-full sm:w-auto px-7 py-3.5 bg-warm-cream hover:bg-warm-sand text-warm-dark font-medium rounded-full border border-warm-sand transition-colors flex items-center justify-center gap-2"
           >
@@ -138,18 +241,47 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
 
   if (status === "EXPIRED") {
     return (
-      <div className="flex-1 p-8 md:p-12 bg-white flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-300">
+      <div className="flex-1 p-6 md:p-12 bg-white flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-300">
         <div className="w-20 h-20 bg-red-100 text-red-600 rounded-full flex items-center justify-center mb-6">
           <XCircle size={40} />
         </div>
-        <h2 className="text-3xl font-playfair font-bold text-warm-dark mb-4">
+        <h2 className="text-3xl font-playfair font-bold text-warm-dark mb-3">
           Mã thanh toán đã hết hạn
         </h2>
-        <p className="text-warm-brown mb-8 max-w-md">
-          Thời gian thanh toán (10 phút) đã kết thúc. Nếu bạn vẫn muốn mua vé, vui lòng quay lại trang chủ
+        <p className="text-warm-brown mb-6 max-w-md text-sm sm:text-base">
+          Thời gian giữ vé (10 phút) đã kết thúc. Nếu bạn chưa chuyển khoản, vui lòng quay lại trang chủ
           và đặt lại vé mới.
         </p>
+
+        <div className="w-full max-w-md bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-7 text-left space-y-2.5">
+          <p className="text-xs sm:text-sm text-amber-950 leading-relaxed">
+            <strong>Đã lỡ chuyển khoản sau khi hết giờ?</strong> Đừng lo lắng — hãy nhắn ngay cho BTC kèm
+            ảnh biên lai và mã đơn{" "}
+            <span className="font-mono font-bold text-warm-orange">{order.orderCode}</span> để được xác
+            nhận gửi vé thủ công ngay lập tức:
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <a
+              href="https://zalo.me/0931043806"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+            >
+              <Phone size={13} /> Zalo BTC (0931 043 806)
+            </a>
+            <a
+              href="https://m.me/bannhacdong"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+            >
+              <MessageCircle size={13} /> Messenger Đọng Band
+            </a>
+          </div>
+        </div>
+
         <button
+          type="button"
           onClick={() => router.push("/")}
           className="px-8 py-3 bg-warm-dark hover:bg-black text-white font-medium rounded-full transition-colors flex items-center gap-2"
         >
@@ -162,69 +294,85 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
   // PENDING Status
   return (
     <>
-      {/* Trái: Thông tin chuyển khoản */}
-      <div className="flex-1 p-6 md:p-12 bg-warm-dark text-white flex flex-col justify-between">
+      {/* Trái: Thông tin chuyển khoản với nút sao chép đầy đủ */}
+      <div className="flex-1 p-6 md:p-10 bg-warm-dark text-white flex flex-col justify-between">
         <div>
           <div className="inline-flex items-center gap-2 bg-warm-orange/20 text-warm-orange-light px-4 py-2 rounded-full text-sm font-medium mb-6 animate-pulse">
             <Loader2 size={16} className="animate-spin" />
             Đang chờ thanh toán...
           </div>
           <h1 className="text-3xl font-playfair font-bold mb-2">Thanh toán đơn hàng</h1>
-          <p className="text-warm-cream/70 mb-8">
-            Vui lòng mở App Ngân hàng và quét mã QR bên phải. Hệ thống sẽ tự động duyệt trong vài giây sau
-            khi chuyển khoản.
+          <p className="text-warm-cream/70 mb-7 text-sm sm:text-base">
+            Mở App Ngân hàng và quét mã QR (hoặc lưu ảnh QR về máy rồi tải lên trong App Ngân hàng). Hệ
+            thống tự động duyệt trong vài giây sau khi nhận tiền.
           </p>
 
-          <div className="space-y-6">
+          <div className="space-y-4">
             <div>
-              <p className="text-sm text-warm-cream/50 mb-1">Mã đơn hàng / Nội dung chuyển khoản</p>
-              <div className="flex items-center justify-between bg-white/5 p-4 rounded-xl border border-white/10 overflow-hidden">
-                <span className="font-mono text-xl font-bold tracking-wider truncate mr-2">
+              <p className="text-xs sm:text-sm text-warm-cream/60 mb-1">
+                Mã đơn hàng / Nội dung chuyển khoản
+              </p>
+              <div className="flex items-center justify-between bg-white/5 p-3.5 rounded-xl border border-white/10 overflow-hidden gap-2">
+                <span className="font-mono text-xl font-bold tracking-wider truncate">
                   {order.orderCode}
                 </span>
-                <CopyButton text={order.orderCode} />
+                <CopyButton text={order.orderCode} label="mã đơn hàng" />
               </div>
             </div>
 
             <div>
-              <p className="text-sm text-warm-cream/50 mb-1">Số tiền thanh toán</p>
-              <div className="flex items-center justify-between bg-white/5 p-4 rounded-xl border border-white/10">
-                <span className="text-2xl font-bold text-warm-orange-light truncate mr-2">
+              <p className="text-xs sm:text-sm text-warm-cream/60 mb-1">Số tiền thanh toán</p>
+              <div className="flex items-center justify-between bg-white/5 p-3.5 rounded-xl border border-white/10 gap-2">
+                <span className="text-2xl font-bold text-warm-orange-light truncate">
                   {new Intl.NumberFormat("vi-VN").format(order.totalAmount)}đ
                 </span>
-                <CopyButton text={order.totalAmount.toString()} />
+                <CopyButton text={order.totalAmount.toString()} label="số tiền" />
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs sm:text-sm text-warm-cream/60 mb-1">
+                Số tài khoản ({bankName})
+              </p>
+              <div className="flex items-center justify-between bg-white/5 p-3.5 rounded-xl border border-white/10 gap-2">
+                <span className="font-mono text-lg font-semibold tracking-wider truncate">
+                  {accNo}
+                </span>
+                <CopyButton text={accNo} label="số tài khoản" />
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs sm:text-sm text-warm-cream/60 mb-1">Chủ tài khoản</p>
+              <div className="flex items-center justify-between bg-white/5 p-3.5 rounded-xl border border-white/10 gap-2">
+                <span className="text-base font-semibold tracking-wide truncate">{accName}</span>
+                <CopyButton text={accName} label="tên chủ tài khoản" />
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-12 space-y-2 text-sm text-warm-cream/50">
-          <p>
-            Ngân hàng: <strong>{bankName}</strong>
-          </p>
-          <p>
-            Số tài khoản: <strong>{accNo}</strong>
-          </p>
-          <p>
-            Chủ tài khoản: <strong>{accName}</strong>
-          </p>
-        </div>
+        <p className="mt-8 text-xs text-warm-cream/55">
+          Lưu ý: Giữ đúng <strong>Nội dung chuyển khoản ({order.orderCode})</strong> và số tiền để hệ
+          thống tự động xuất vé ngay lập tức.
+        </p>
       </div>
 
-      {/* Phải: Mã QR */}
-      <div className="flex-1 p-6 md:p-12 bg-white flex flex-col items-center justify-center relative">
-        <div className="relative md:absolute md:top-8 md:right-8 mb-6 md:mb-0 flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-full font-mono font-medium border border-red-100 self-end md:self-auto">
+      {/* Phải: Mã QR + Nút Lưu ảnh QR */}
+      <div className="flex-1 p-6 md:p-10 bg-white flex flex-col items-center justify-center relative">
+        <div className="relative md:absolute md:top-6 md:right-6 mb-5 md:mb-0 flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-full font-mono font-medium border border-red-100 self-end md:self-auto">
           <Clock size={16} />
           {String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}
         </div>
 
-        <h3 className="text-lg font-medium text-warm-dark mb-6 text-center md:mt-12">
+        <h3 className="text-lg font-semibold text-warm-dark mb-4 text-center md:mt-10">
           Quét mã QR qua ứng dụng ngân hàng
         </h3>
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-warm-sand mb-8 w-full max-w-[300px]">
+
+        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-warm-sand mb-5 w-full max-w-[300px]">
           <Image
             src={qrUrl}
-            alt="QR Code"
+            alt="QR Code thanh toán"
             width={300}
             height={300}
             className="rounded-xl w-full h-auto"
@@ -232,8 +380,26 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           />
         </div>
 
-        <p className="text-center text-sm text-warm-brown max-w-xs flex flex-col items-center gap-2">
-          <span>Giữ nguyên màn hình này. Hệ thống đang tự động kiểm tra giao dịch liên tục.</span>
+        <button
+          type="button"
+          disabled={savingQr}
+          onClick={() =>
+            saveImageToDevice({
+              fetchUrl: qrDownloadApiUrl,
+              filename: `qr-chuyen-khoan-${order.orderCode}.png`,
+              shareTitle: `Mã QR thanh toán ${order.orderCode}`,
+              successToast: "Đã lưu ảnh mã QR thanh toán về máy! Hãy mở App Ngân hàng và chọn ảnh QR này.",
+              setBusy: setSavingQr,
+            })
+          }
+          className="w-full max-w-[300px] mb-5 py-3 px-5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-md text-sm disabled:opacity-60"
+        >
+          {savingQr ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
+          {savingQr ? "Đang tải mã QR..." : "Lưu ảnh mã QR thanh toán"}
+        </button>
+
+        <p className="text-center text-xs sm:text-sm text-warm-brown max-w-xs">
+          Giữ nguyên màn hình này sau khi chuyển khoản. Hệ thống đang tự động kiểm tra giao dịch liên tục.
         </p>
       </div>
     </>
