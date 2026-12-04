@@ -1,8 +1,21 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import axios from "axios";
-import { Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2, Minus, Plus, Phone, X } from "lucide-react";
+import {
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  ArrowLeft,
+  Users,
+  Loader2,
+  Minus,
+  Plus,
+  Phone,
+  X,
+  QrCode,
+  RefreshCw,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Html5QrcodeScanner } from "html5-qrcode";
@@ -17,21 +30,60 @@ interface CurrentAdmin {
   mustChangePassword: boolean;
 }
 
+interface CheckinLogItem {
+  id: string;
+  adminName: string;
+  count: number;
+  createdAt: string;
+}
+
+interface CheckinOrder {
+  orderCode: string;
+  customerName: string;
+  customerPhone?: string;
+  ticketQuantity: number;
+  checkedInCount: number;
+  status: string;
+  checkinLogs?: CheckinLogItem[];
+}
+
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim();
+}
+
+function extractExactOrderCode(raw: string): string | null {
+  const trimmed = raw.trim().toUpperCase();
+  const match = trimmed.match(/^DLTT[A-Z0-9]{6}$/);
+  return match ? match[0] : null;
+}
+
 export default function CheckinPage() {
   const [currentAdmin, setCurrentAdmin] = useState<CurrentAdmin | null>(null);
-  const [orderCode, setOrderCode] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [allPaidOrders, setAllPaidOrders] = useState<CheckinOrder[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showPendingList, setShowPendingList] = useState(false);
+  const [listFilter, setListFilter] = useState<"PENDING_ONLY" | "ALL">("PENDING_ONLY");
+
+  const [scanningLoading, setScanningLoading] = useState(false);
   const [error, setError] = useState("");
-  const [orderInfo, setOrderInfo] = useState<any>(null);
-  const [searchMatches, setSearchMatches] = useState<any[]>([]);
-  const [hasSearchedList, setHasSearchedList] = useState(false);
+  const [orderInfo, setOrderInfo] = useState<CheckinOrder | null>(null);
   const [checkinCount, setCheckinCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const router = useRouter();
 
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
-  const handleCheckTicketRef = useRef<any>(null);
+  const handleQrScanRef = useRef<((decodedText: string) => void) | null>(null);
+  const allPaidOrdersRef = useRef<CheckinOrder[]>([]);
+  allPaidOrdersRef.current = allPaidOrders;
 
   const fetchMe = useCallback(async () => {
     try {
@@ -42,9 +94,33 @@ export default function CheckinPage() {
     }
   }, [router]);
 
+  const fetchPaidOrders = useCallback(
+    async (manual = false) => {
+      if (manual) setSyncing(true);
+      try {
+        const res = await axios.get(`/api/admin/checkin?all=1&t=${Date.now()}`);
+        const nextOrders: CheckinOrder[] = res.data.orders || [];
+        setAllPaidOrders(nextOrders);
+      } catch (err: any) {
+        if (err.response?.status === 401) {
+          router.push("/admin");
+        }
+      } finally {
+        setLoadingList(false);
+        if (manual) setSyncing(false);
+      }
+    },
+    [router]
+  );
+
   useEffect(() => {
     fetchMe();
-  }, [fetchMe]);
+    fetchPaidOrders();
+    const interval = setInterval(() => {
+      fetchPaidOrders(false);
+    }, 5000); // Tự động đồng bộ ngầm mỗi 5 giây giữa các máy Staff
+    return () => clearInterval(interval);
+  }, [fetchMe, fetchPaidOrders]);
 
   const handleLogout = async () => {
     try {
@@ -53,16 +129,26 @@ export default function CheckinPage() {
     router.push("/admin");
   };
 
-  const selectOrderForCheckin = (order: any) => {
+  const pauseScanner = () => {
     if (scannerRef.current && scannerRef.current.getState() !== 3) {
       try {
         scannerRef.current.pause(true);
       } catch {}
     }
+  };
+
+  const resumeScanner = () => {
+    if (scannerRef.current) {
+      try {
+        scannerRef.current.resume();
+      } catch {}
+    }
+  };
+
+  const selectOrderForCheckin = useCallback((order: CheckinOrder) => {
+    pauseScanner();
     setOrderInfo(order);
-    setOrderCode(order.orderCode);
-    setSearchMatches([]);
-    setHasSearchedList(false);
+    setSuccessMsg("");
     setError("");
     const available = order.ticketQuantity - order.checkedInCount;
     setCheckinCount(Math.max(1, available));
@@ -71,106 +157,65 @@ export default function CheckinPage() {
     } else {
       playErrorBeep();
     }
-  };
+  }, []);
 
-  const handleCheckTicket = async (
-    e?: React.FormEvent,
-    scannedCode?: string,
-    isLiveTyping = false
-  ) => {
-    if (e) e.preventDefault();
-    const rawInput = (scannedCode || orderCode).trim();
-    if (!rawInput) {
-      setSearchMatches([]);
-      setHasSearchedList(false);
-      return;
-    }
+  // Xử lý khi quét QR bằng camera (hoặc bấm tìm khi gõ đúng trọn mã vé 10 ký tự DLTTxxxxxx)
+  const lookupExactCode = useCallback(
+    async (rawCode: string) => {
+      const cleaned = rawCode.trim();
+      if (!cleaned) return;
 
-    setLoading(true);
-    setError("");
-    if (!isLiveTyping) {
+      // Tìm nhanh trong cache trước nếu có dạng DLTTxxxxxx, nhưng vẫn đối chiếu server cho tươi 100%
+      setScanningLoading(true);
+      setError("");
       setOrderInfo(null);
       setSuccessMsg("");
-    }
 
-    try {
-      const paramKey = scannedCode ? "code" : "q";
-      const res = await axios.get(
-        `/api/admin/checkin?${paramKey}=${encodeURIComponent(rawInput)}&t=${Date.now()}`
-      );
-      if (res.data.mode === "list" && Array.isArray(res.data.matches)) {
-        setSearchMatches(res.data.matches);
-        setHasSearchedList(true);
-        if (!isLiveTyping && res.data.matches.length === 0) {
-          playErrorBeep();
+      try {
+        const res = await axios.get(
+          `/api/admin/checkin?code=${encodeURIComponent(cleaned)}&t=${Date.now()}`
+        );
+        const order: CheckinOrder = res.data.order || res.data;
+        selectOrderForCheckin(order);
+      } catch (err: any) {
+        if (err.response?.status === 401) {
+          window.location.href = "/admin";
+          return;
         }
-      } else {
-        const order = res.data.order || res.data;
-        if (isLiveTyping) {
-          // Khi đang gõ chưa bấm tìm, ngay cả nếu gõ đủ mã vé vẫn hiện danh sách để tránh nhảy bất ngờ
-          setSearchMatches([order]);
-          setHasSearchedList(true);
-        } else {
-          selectOrderForCheckin(order);
-        }
-      }
-    } catch (err: any) {
-      if (err.response?.status === 401) {
-        window.location.href = "/admin";
-        return;
-      }
-      if (!isLiveTyping) {
         playErrorBeep();
-        setError(err.response?.data?.message || "Lỗi không xác định");
-      } else {
-        setSearchMatches([]);
-        setHasSearchedList(true);
+        setError(err.response?.data?.message || "Không tìm thấy vé hợp lệ");
+        resumeScanner();
+      } finally {
+        setScanningLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
+    },
+    [selectOrderForCheckin]
+  );
+
+  handleQrScanRef.current = (decodedText: string) => {
+    pauseScanner();
+    lookupExactCode(decodedText);
   };
-
-  // Tự động lọc danh sách realtime khi Staff gõ tên / SĐT (debounce 250ms)
-  useEffect(() => {
-    if (orderInfo || successMsg) return;
-    const trimmed = orderCode.trim();
-    if (trimmed.length < 2) {
-      setSearchMatches([]);
-      setHasSearchedList(false);
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      if (handleCheckTicketRef.current) {
-        handleCheckTicketRef.current(undefined, undefined, true);
-      }
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [orderCode, orderInfo, successMsg]);
-
-  handleCheckTicketRef.current = handleCheckTicket;
 
   useEffect(() => {
     scannerRef.current = new Html5QrcodeScanner(
       "qr-reader",
-      { fps: 10, qrbox: { width: 250, height: 250 }, rememberLastUsedCamera: true },
+      {
+        fps: 10,
+        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+          const boxSize = Math.max(160, Math.min(240, Math.floor(minEdge * 0.72)));
+          return { width: boxSize, height: boxSize };
+        },
+        rememberLastUsedCamera: true,
+      },
       false
     );
 
     scannerRef.current.render(
       (decodedText) => {
-        setOrderCode(decodedText);
-        if (scannerRef.current && scannerRef.current.getState() !== 3) {
-          try {
-            scannerRef.current.pause(true);
-          } catch (e) {
-            console.error("Lỗi khi pause scanner", e);
-          }
-        }
-        if (handleCheckTicketRef.current) {
-          handleCheckTicketRef.current(undefined, decodedText);
+        if (handleQrScanRef.current) {
+          handleQrScanRef.current(decodedText);
         }
       },
       () => {}
@@ -183,20 +228,78 @@ export default function CheckinPage() {
     };
   }, []);
 
+  // Thống kê nhanh hiển thị trên header
+  const stats = useMemo(() => {
+    let totalTickets = 0;
+    let totalCheckedIn = 0;
+    let pendingOrdersCount = 0;
+
+    for (const o of allPaidOrders) {
+      totalTickets += o.ticketQuantity;
+      totalCheckedIn += o.checkedInCount;
+      if (o.checkedInCount < o.ticketQuantity) {
+        pendingOrdersCount++;
+      }
+    }
+
+    return { totalTickets, totalCheckedIn, pendingOrdersCount };
+  }, [allPaidOrders]);
+
+  // LỌC TỨC THÌ 0ms ngay trên trình duyệt (y hệt Dashboard, không cần đợi mạng)
+  const filteredOrders = useMemo(() => {
+    const normalizedQuery = normalizeText(searchQuery);
+    const digitsQuery = searchQuery.replace(/\D/g, "");
+
+    return allPaidOrders.filter((order) => {
+      // Khi đang gõ tìm kiếm -> luôn tìm trên TẤT CẢ vé đã thanh toán (kể cả đã check-in để tránh báo nhầm không thấy)
+      if (!normalizedQuery) {
+        if (listFilter === "PENDING_ONLY" && order.checkedInCount >= order.ticketQuantity) {
+          return false;
+        }
+        return true;
+      }
+
+      const nameMatch = normalizeText(order.customerName || "").includes(normalizedQuery);
+      const codeMatch = (order.orderCode || "").toLowerCase().includes(normalizedQuery);
+      const phoneClean = (order.customerPhone || "").replace(/\D/g, "");
+      const phoneMatch = digitsQuery.length > 0 && phoneClean.includes(digitsQuery);
+
+      return nameMatch || codeMatch || phoneMatch;
+    });
+  }, [allPaidOrders, searchQuery, listFilter]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const exactCode = extractExactOrderCode(searchQuery);
+    if (exactCode) {
+      // Nhập đủ chính xác mã vé duy nhất 10 ký tự DLTTxxxxxx -> mở thẳng xác nhận
+      const localFound = allPaidOrders.find((o) => o.orderCode === exactCode);
+      if (localFound) {
+        selectOrderForCheckin(localFound);
+      } else {
+        lookupExactCode(exactCode);
+      }
+      return;
+    }
+    // Tên / SĐT / 1 phần mã vé -> luôn mở danh sách lọc để Staff chủ động chọn
+    setShowPendingList(true);
+  };
+
   const submitCheckin = async () => {
-    if (!orderCode || checkinCount <= 0) return;
+    if (!orderInfo || checkinCount <= 0) return;
     setSubmitting(true);
     setError("");
 
     try {
       const res = await axios.post("/api/admin/checkin", {
-        orderCode: orderCode.trim().toUpperCase(),
+        orderCode: orderInfo.orderCode,
         checkinCount,
       });
       playSuccessBeep();
       setSuccessMsg(res.data.message);
       setOrderInfo(null);
-      setOrderCode("");
+      setSearchQuery("");
+      fetchPaidOrders(false);
     } catch (err: any) {
       if (err.response?.status === 401) {
         router.push("/admin");
@@ -204,6 +307,7 @@ export default function CheckinPage() {
       }
       playErrorBeep();
       setError(err.response?.data?.message || "Lỗi không xác định");
+      fetchPaidOrders(false);
     } finally {
       setSubmitting(false);
     }
@@ -212,20 +316,11 @@ export default function CheckinPage() {
   const handleResumeScanner = () => {
     setSuccessMsg("");
     setOrderInfo(null);
-    setSearchMatches([]);
-    setHasSearchedList(false);
-    setOrderCode("");
     setError("");
-    if (scannerRef.current) {
-      try {
-        scannerRef.current.resume();
-      } catch (e) {
-        console.error("Lỗi khi resume scanner", e);
-      }
-    }
+    resumeScanner();
   };
 
-  // Nhóm lịch sử check-in theo tên Admin để dễ theo dõi trên màn hình soát vé
+  // Nhóm lịch sử check-in theo tên Admin
   const groupedLogs: { adminName: string; count: number }[] = [];
   if (orderInfo?.checkinLogs) {
     for (const log of orderInfo.checkinLogs) {
@@ -235,245 +330,396 @@ export default function CheckinPage() {
     }
   }
 
+  const hasSearchText = searchQuery.trim().length > 0;
+  const shouldShowListOnMobile = hasSearchText || showPendingList;
+
   return (
-    <div className="min-h-screen bg-warm-cream p-6 pb-20">
-      <div className="max-w-xl mx-auto space-y-8">
-        <div className="flex items-center gap-4">
-          <Link
-            href="/admin/dashboard"
-            className="p-2 bg-white rounded-full shadow-sm text-warm-dark hover:bg-warm-sand"
-          >
-            <ArrowLeft size={20} />
-          </Link>
-          <div>
-            <h1 className="text-3xl font-playfair font-bold text-warm-dark">Kiểm soát vé</h1>
-            <p className="text-warm-brown text-sm">
-              {currentAdmin
-                ? `Đang check-in với tên: ${currentAdmin.displayName}`
-                : "Quét mã QR hoặc nhập mã thủ công"}
-            </p>
+    <div className="min-h-screen bg-warm-cream p-4 sm:p-6 pb-20">
+      <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <Link
+              href="/admin/dashboard"
+              className="p-2.5 bg-white rounded-full shadow-sm text-warm-dark hover:bg-warm-sand transition-colors shrink-0"
+              aria-label="Quay lại Dashboard"
+            >
+              <ArrowLeft size={20} />
+            </Link>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-playfair font-bold text-warm-dark leading-tight">
+                Kiểm soát vé
+              </h1>
+              <p className="text-warm-brown text-xs sm:text-sm">
+                {currentAdmin
+                  ? `Đang check-in: ${currentAdmin.displayName}`
+                  : "Quét QR hoặc tìm nhanh theo tên / SĐT"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-warm-sand shadow-sm text-xs sm:text-sm font-semibold text-warm-dark">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>
+                Đã vào:{" "}
+                <strong className="text-blue-600">
+                  {stats.totalCheckedIn}/{stats.totalTickets}
+                </strong>{" "}
+                vé
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchPaidOrders(true)}
+              disabled={syncing}
+              className="p-2.5 bg-white rounded-full border border-warm-sand text-warm-dark hover:bg-warm-sand/30 transition-colors shadow-sm"
+              title="Đồng bộ danh sách ngay"
+              aria-label="Đồng bộ danh sách ngay"
+            >
+              <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
+            </button>
           </div>
         </div>
 
-        <div className="bg-white p-8 rounded-3xl shadow-sm border border-warm-sand">
-          <div className={!orderInfo && !successMsg ? "block" : "hidden"}>
-            <div className="mb-8 rounded-xl overflow-hidden border-2 border-warm-sand">
-              <div id="qr-reader" className="w-full"></div>
+        {/* Layout thích ứng đa thiết bị: 1 cột trên Điện thoại, 2 cột song song trên iPad/Laptop */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          {/* CỘT TRÁI: Camera quét QR (ẩn tạm trên mobile khi đang hiện form xác nhận để đỡ phải cuộn) */}
+          <div
+            className={`lg:col-span-5 bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-warm-sand ${
+              orderInfo || successMsg ? "hidden lg:block" : "block"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="font-bold text-warm-dark flex items-center gap-2 text-base">
+                <QrCode size={18} className="text-warm-orange" />
+                Quét mã QR vé
+              </h2>
+              <span className="text-[11px] text-warm-brown bg-warm-cream px-2.5 py-0.5 rounded-full border border-warm-sand">
+                Mở thẳng khi quét
+              </span>
             </div>
 
-            <form onSubmit={handleCheckTicket} className="space-y-4">
-              <div>
-                <label className="block text-left text-sm font-medium text-warm-dark mb-1">
-                  Tìm bằng Mã vé, Tên khách hoặc Số điện thoại
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    required
-                    className="w-full px-4 py-3 pr-24 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 tracking-wide"
-                    placeholder="VD: DLTT..., Nguyễn Văn A, 0931..."
-                    value={orderCode}
-                    onChange={(e) => setOrderCode(e.target.value)}
-                  />
-                  {orderCode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOrderCode("");
-                        setSearchMatches([]);
-                        setHasSearchedList(false);
-                        setError("");
-                      }}
-                      className="absolute right-12 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-warm-brown hover:bg-warm-sand/50 transition-colors"
-                      aria-label="Xóa ô tìm kiếm"
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-warm-dark text-white rounded-lg hover:bg-black transition-colors disabled:opacity-50 flex items-center gap-2"
-                    aria-label="Tìm kiếm vé"
-                  >
-                    {loading ? <Loader2 size={20} className="animate-spin" /> : <Search size={20} />}
-                  </button>
-                </div>
-              </div>
-            </form>
+            <div className="rounded-2xl overflow-hidden border-2 border-warm-sand bg-warm-cream/20">
+              <div id="qr-reader" className="w-full" />
+            </div>
 
-            {searchMatches.length > 0 && (
-              <div className="mt-5 space-y-2.5 animate-in fade-in">
-                <p className="text-xs font-semibold uppercase tracking-wider text-warm-brown">
-                  Tìm thấy {searchMatches.length} vé — kiểm tra tên &amp; SĐT rồi chạm để chọn:
-                </p>
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                  {searchMatches.map((item) => {
-                    const remaining = item.ticketQuantity - item.checkedInCount;
-                    return (
-                      <button
-                        key={item.orderCode}
-                        type="button"
-                        onClick={() => selectOrderForCheckin(item)}
-                        className="w-full text-left p-3.5 rounded-xl border border-warm-sand bg-warm-cream/40 hover:bg-warm-orange/10 hover:border-warm-orange/40 transition-colors flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-bold text-warm-dark truncate">{item.customerName}</p>
-                          <div className="flex items-center gap-2 text-xs text-warm-brown mt-0.5 flex-wrap">
-                            <span className="font-mono font-semibold text-warm-orange">{item.orderCode}</span>
-                            {item.customerPhone && (
-                              <span className="inline-flex items-center gap-1 font-medium text-warm-dark/80">
-                                <Phone size={11} /> {item.customerPhone}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${
-                            remaining > 0
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                              : "bg-blue-100 text-blue-800 border border-blue-200"
-                          }`}
-                        >
-                          {item.checkedInCount}/{item.ticketQuantity} đã vào
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {hasSearchedList && searchMatches.length === 0 && !loading && !error && (
-              <div className="mt-4 p-3.5 rounded-xl bg-warm-cream/60 border border-warm-sand text-center text-sm text-warm-brown">
-                Không tìm thấy vé đã thanh toán nào khớp với{" "}
-                <strong className="text-warm-dark">&quot;{orderCode.trim()}&quot;</strong>.
+            {scanningLoading && (
+              <div className="mt-4 p-3 rounded-xl bg-warm-cream flex items-center justify-center gap-2 text-sm text-warm-brown">
+                <Loader2 size={16} className="animate-spin text-warm-orange" />
+                Đang kiểm tra mã QR...
               </div>
             )}
           </div>
 
-          {orderInfo && (
-            <div className="space-y-6 animate-in slide-in-from-bottom-4 mt-6">
-              <div className="text-center pb-6 border-b border-warm-sand">
-                <p className="text-sm text-warm-brown uppercase tracking-wider mb-2">Thông tin vé</p>
-                <h3 className="text-3xl font-bold text-warm-dark mb-1.5">{orderInfo.customerName}</h3>
-                <div className="flex items-center justify-center gap-3 flex-wrap text-sm">
-                  <span className="text-warm-orange font-mono font-semibold">{orderInfo.orderCode}</span>
-                  {orderInfo.customerPhone && (
-                    <span className="inline-flex items-center gap-1 text-warm-brown font-medium">
-                      <Phone size={13} /> {orderInfo.customerPhone}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 text-center">
-                <div className="bg-warm-cream p-4 rounded-2xl">
-                  <p className="text-sm text-warm-brown mb-1">Tổng số vé mua</p>
-                  <p className="text-2xl font-bold text-warm-dark">{orderInfo.ticketQuantity}</p>
-                </div>
-                <div className="bg-warm-cream p-4 rounded-2xl">
-                  <p className="text-sm text-warm-brown mb-1">Đã Check-in</p>
-                  <p className="text-2xl font-bold text-green-600">{orderInfo.checkedInCount}</p>
-                </div>
-              </div>
-
-              {groupedLogs.length > 0 && (
-                <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-blue-800">
-                    Lịch sử check-in trước đó
+          {/* CỘT PHẢI: Tìm nhanh 0ms + Danh sách chọn / Màn hình xác nhận check-in */}
+          <div className="lg:col-span-7 bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-warm-sand space-y-5">
+            {/* Trạng thái 1: Màn hình xác nhận Check-in của 1 khách đã chọn */}
+            {orderInfo && (
+              <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2">
+                <div className="text-center pb-5 border-b border-warm-sand">
+                  <p className="text-xs text-warm-brown uppercase tracking-wider mb-1.5">
+                    Xác nhận thông tin khách
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {groupedLogs.map((log) => (
-                      <span
-                        key={log.adminName}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white text-blue-900 border border-blue-200"
-                      >
-                        {log.adminName} - Checkin {log.count}/{orderInfo.ticketQuantity}
+                  <h3 className="text-2xl sm:text-3xl font-bold text-warm-dark mb-1.5">
+                    {orderInfo.customerName}
+                  </h3>
+                  <div className="flex items-center justify-center gap-3 flex-wrap text-sm">
+                    <span className="text-warm-orange font-mono font-semibold bg-warm-orange/10 px-2.5 py-0.5 rounded-full">
+                      {orderInfo.orderCode}
+                    </span>
+                    {orderInfo.customerPhone && (
+                      <span className="inline-flex items-center gap-1 text-warm-dark font-medium">
+                        <Phone size={13} className="text-warm-brown" /> {orderInfo.customerPhone}
                       </span>
-                    ))}
+                    )}
                   </div>
                 </div>
-              )}
 
-              {orderInfo.ticketQuantity - orderInfo.checkedInCount > 0 ? (
-                <div className="bg-warm-orange/10 p-5 sm:p-6 rounded-2xl border border-warm-orange/20 space-y-4">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <label className="text-warm-dark font-medium flex items-center gap-2">
-                      <Users size={18} className="text-warm-orange shrink-0" />
-                      Số khách ĐANG CÓ MẶT
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 text-center">
+                  <div className="bg-warm-cream p-4 rounded-2xl">
+                    <p className="text-xs sm:text-sm text-warm-brown mb-1">Tổng số vé mua</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-warm-dark">
+                      {orderInfo.ticketQuantity}
+                    </p>
+                  </div>
+                  <div className="bg-warm-cream p-4 rounded-2xl">
+                    <p className="text-xs sm:text-sm text-warm-brown mb-1">Đã Check-in</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-green-600">
+                      {orderInfo.checkedInCount}
+                    </p>
+                  </div>
+                </div>
+
+                {groupedLogs.length > 0 && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-blue-800">
+                      Lịch sử check-in trước đó
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {groupedLogs.map((log) => (
+                        <span
+                          key={log.adminName}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white text-blue-900 border border-blue-200"
+                        >
+                          {log.adminName} - Checkin {log.count}/{orderInfo.ticketQuantity}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {orderInfo.ticketQuantity - orderInfo.checkedInCount > 0 ? (
+                  <div className="bg-warm-orange/10 p-4 sm:p-6 rounded-2xl border border-warm-orange/20 space-y-4">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <label className="text-warm-dark font-semibold flex items-center gap-2 text-sm sm:text-base">
+                        <Users size={18} className="text-warm-orange shrink-0" />
+                        Số khách ĐANG CÓ MẶT
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setCheckinCount((prev) => Math.max(1, prev - 1))}
+                          disabled={checkinCount <= 1}
+                          className="w-12 h-12 rounded-xl bg-white border border-warm-orange/40 text-warm-dark flex items-center justify-center hover:bg-warm-cream active:scale-95 transition-all disabled:opacity-40"
+                          aria-label="Giảm số khách"
+                        >
+                          <Minus size={20} />
+                        </button>
+                        <span className="w-12 text-center text-2xl font-bold text-warm-dark select-none">
+                          {checkinCount}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCheckinCount((prev) =>
+                              Math.min(orderInfo.ticketQuantity - orderInfo.checkedInCount, prev + 1)
+                            )
+                          }
+                          disabled={checkinCount >= orderInfo.ticketQuantity - orderInfo.checkedInCount}
+                          className="w-12 h-12 rounded-xl bg-warm-orange text-white flex items-center justify-center hover:bg-warm-brown active:scale-95 transition-all disabled:opacity-40"
+                          aria-label="Tăng số khách"
+                        >
+                          <Plus size={20} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={submitCheckin}
+                      disabled={submitting}
+                      className="w-full py-4 bg-warm-orange text-white font-bold rounded-xl hover:bg-warm-brown active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-base shadow-md"
+                    >
+                      {submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                      Xác nhận cho {checkinCount} khách vào
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 text-center font-medium text-sm sm:text-base">
+                    Tất cả khách của mã vé này đã check-in đủ.
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleResumeScanner}
+                  className="w-full py-3 rounded-xl border border-warm-sand text-warm-brown font-medium hover:bg-warm-cream hover:text-warm-dark transition-colors"
+                >
+                  ← Quay lại danh sách / Quét mã khác
+                </button>
+              </div>
+            )}
+
+            {/* Trạng thái 2: Màn hình báo Check-in thành công */}
+            {!orderInfo && successMsg && (
+              <div className="py-8 px-4 rounded-2xl bg-green-50 text-green-800 border border-green-200 text-center space-y-4 animate-in fade-in zoom-in-95">
+                <CheckCircle2 size={52} className="mx-auto text-green-500" />
+                <p className="font-bold text-lg">{successMsg}</p>
+                <button
+                  type="button"
+                  onClick={handleResumeScanner}
+                  className="px-7 py-3 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors shadow-sm"
+                >
+                  Tiếp tục soát vé tiếp theo
+                </button>
+              </div>
+            )}
+
+            {/* Trạng thái 3: Thanh tìm kiếm tức thì 0ms & Danh sách lọc khách */}
+            {!orderInfo && !successMsg && (
+              <div className="space-y-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                    <label
+                      htmlFor="checkin-search-input"
+                      className="text-sm font-bold text-warm-dark flex items-center gap-1.5"
+                    >
+                      <Search size={16} className="text-warm-orange" />
+                      Tìm nhanh theo Tên, SĐT hoặc Mã vé
                     </label>
+                    <span className="text-xs text-warm-brown">
+                      {loadingList ? "Đang tải..." : `${allPaidOrders.length} đơn đã thanh toán`}
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleSearchSubmit} className="relative">
+                    <Search
+                      size={18}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-warm-brown pointer-events-none"
+                    />
+                    <input
+                      id="checkin-search-input"
+                      type="text"
+                      autoComplete="off"
+                      className="w-full pl-10 pr-11 py-3.5 rounded-xl border border-warm-sand bg-warm-cream/40 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 text-base text-warm-dark placeholder:text-warm-brown/60"
+                      placeholder="Gõ tên không dấu, SĐT hoặc mã DLTT..."
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        if (error) setError("");
+                      }}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setError("");
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-warm-brown hover:bg-warm-sand/60 transition-colors"
+                        aria-label="Xóa từ khóa"
+                      >
+                        <X size={18} />
+                      </button>
+                    )}
+                  </form>
+                </div>
+
+                {/* Nút bật/tắt nhanh danh sách trên Mobile (trên iPad/Laptop luôn mở sẵn cho tiện) */}
+                {!hasSearchText && (
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setCheckinCount((prev) => Math.max(1, prev - 1))}
-                        disabled={checkinCount <= 1}
-                        className="w-11 h-11 rounded-xl bg-white border border-warm-orange/40 text-warm-dark flex items-center justify-center hover:bg-warm-cream active:scale-95 transition-all disabled:opacity-40"
-                        aria-label="Giảm số khách"
+                        onClick={() => {
+                          setListFilter("PENDING_ONLY");
+                          setShowPendingList(true);
+                        }}
+                        className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
+                          listFilter === "PENDING_ONLY" && shouldShowListOnMobile
+                            ? "bg-warm-orange text-white border-warm-orange"
+                            : "bg-warm-cream/70 text-warm-dark border-warm-sand hover:bg-warm-sand/40"
+                        }`}
                       >
-                        <Minus size={18} />
+                        Khách chưa vào ({stats.pendingOrdersCount})
                       </button>
-                      <span className="w-12 text-center text-2xl font-bold text-warm-dark select-none">
-                        {checkinCount}
-                      </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setCheckinCount((prev) =>
-                            Math.min(orderInfo.ticketQuantity - orderInfo.checkedInCount, prev + 1)
-                          )
-                        }
-                        disabled={checkinCount >= orderInfo.ticketQuantity - orderInfo.checkedInCount}
-                        className="w-11 h-11 rounded-xl bg-warm-orange text-white flex items-center justify-center hover:bg-warm-brown active:scale-95 transition-all disabled:opacity-40"
-                        aria-label="Tăng số khách"
+                        onClick={() => {
+                          setListFilter("ALL");
+                          setShowPendingList(true);
+                        }}
+                        className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
+                          listFilter === "ALL" && shouldShowListOnMobile
+                            ? "bg-warm-dark text-white border-warm-dark"
+                            : "bg-warm-cream/70 text-warm-dark border-warm-sand hover:bg-warm-sand/40"
+                        }`}
                       >
-                        <Plus size={18} />
+                        Tất cả ({allPaidOrders.length})
                       </button>
                     </div>
+
+                    {showPendingList && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPendingList(false)}
+                        className="lg:hidden text-xs text-warm-brown underline hover:text-warm-dark"
+                      >
+                        Thu gọn
+                      </button>
+                    )}
                   </div>
-                  <button
-                    onClick={submitCheckin}
-                    disabled={submitting}
-                    className="w-full py-3.5 bg-warm-orange text-white font-bold rounded-xl hover:bg-warm-brown transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-base"
-                  >
-                    {submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
-                    Xác nhận cho {checkinCount} khách vào
-                  </button>
+                )}
+
+                {/* Danh sách khách lọc tức thì 0ms */}
+                <div className={`${shouldShowListOnMobile ? "block" : "hidden lg:block"} space-y-2.5`}>
+                  <div className="flex items-center justify-between text-xs text-warm-brown">
+                    <span className="font-semibold uppercase tracking-wider">
+                      {hasSearchText
+                        ? `Khớp ${filteredOrders.length} khách — chạm đúng tên & SĐT để check-in:`
+                        : listFilter === "PENDING_ONLY"
+                        ? `Chưa check-in đủ (${filteredOrders.length} đơn):`
+                        : `Toàn bộ vé đã thanh toán (${filteredOrders.length} đơn):`}
+                    </span>
+                  </div>
+
+                  {loadingList ? (
+                    <div className="py-10 flex items-center justify-center gap-2 text-sm text-warm-brown">
+                      <Loader2 size={18} className="animate-spin text-warm-orange" />
+                      Đang tải danh sách khách...
+                    </div>
+                  ) : filteredOrders.length > 0 ? (
+                    <div className="space-y-2 max-h-[420px] lg:max-h-[480px] overflow-y-auto pr-1">
+                      {filteredOrders.map((item) => {
+                        const remaining = item.ticketQuantity - item.checkedInCount;
+                        return (
+                          <button
+                            key={item.orderCode}
+                            type="button"
+                            onClick={() => selectOrderForCheckin(item)}
+                            className="w-full text-left p-3.5 rounded-2xl border border-warm-sand bg-warm-cream/30 hover:bg-warm-orange/10 hover:border-warm-orange/40 active:scale-[0.99] transition-all flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-warm-dark text-sm sm:text-base truncate">
+                                {item.customerName}
+                              </p>
+                              <div className="flex items-center gap-2.5 text-xs text-warm-brown mt-1 flex-wrap">
+                                <span className="font-mono font-semibold text-warm-orange">
+                                  {item.orderCode}
+                                </span>
+                                {item.customerPhone && (
+                                  <span className="inline-flex items-center gap-1 font-medium text-warm-dark/80">
+                                    <Phone size={11} /> {item.customerPhone}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span
+                              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold shrink-0 border ${
+                                remaining > 0
+                                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                  : "bg-blue-50 text-blue-800 border-blue-200"
+                              }`}
+                            >
+                              {item.checkedInCount}/{item.ticketQuantity} đã vào
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-6 rounded-2xl bg-warm-cream/50 border border-warm-sand text-center text-sm text-warm-brown">
+                      {hasSearchText ? (
+                        <>
+                          Không tìm thấy vé đã thanh toán nào khớp với{" "}
+                          <strong className="text-warm-dark">&quot;{searchQuery.trim()}&quot;</strong>.
+                        </>
+                      ) : (
+                        "Tất cả khách đã thanh toán đều đã check-in đủ!"
+                      )}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 text-center font-medium">
-                  Tất cả khách của mã vé này đã check-in.
-                </div>
-              )}
+              </div>
+            )}
 
-              <button
-                onClick={handleResumeScanner}
-                className="w-full py-3 text-warm-brown font-medium hover:text-warm-dark transition-colors"
-              >
-                Hủy / Quét mã khác
-              </button>
-            </div>
-          )}
-
-          {error && (
-            <div className="mt-6 p-4 rounded-xl flex items-start gap-3 bg-red-50 text-red-700 border border-red-200">
-              <AlertCircle className="shrink-0 mt-0.5" />
-              <p className="text-sm font-medium">{error}</p>
-            </div>
-          )}
-
-          {successMsg && (
-            <div className="mt-6 p-6 rounded-2xl bg-green-50 text-green-800 border border-green-200 text-center space-y-4">
-              <CheckCircle2 size={48} className="mx-auto text-green-500" />
-              <p className="font-bold text-lg">{successMsg}</p>
-              <button
-                onClick={handleResumeScanner}
-                className="px-6 py-2 bg-green-600 text-white rounded-full text-sm font-medium hover:bg-green-700 transition-colors"
-              >
-                Tiếp tục quét
-              </button>
-            </div>
-          )}
+            {error && (
+              <div className="p-4 rounded-xl flex items-start gap-3 bg-red-50 text-red-700 border border-red-200">
+                <AlertCircle className="shrink-0 mt-0.5" size={18} />
+                <p className="text-sm font-medium">{error}</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

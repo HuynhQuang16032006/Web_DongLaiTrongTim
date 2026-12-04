@@ -18,12 +18,42 @@ function extractOrderCode(raw: string): string | null {
   return match ? match[0].toUpperCase() : null;
 }
 
-// GET hỗ trợ cả ?code= (quét QR/mã vé) và ?q= (tìm theo mã vé, tên khách không dấu hoặc SĐT)
+// GET hỗ trợ:
+// - ?all=1: trả toàn bộ danh sách vé đã thanh toán (PAID/CHECKED_IN) để client lọc tức thì 0ms
+// - ?code= / ?q=: tra cứu trực tiếp theo mã vé (quét QR) hoặc tìm theo tên/SĐT
 export async function GET(req: Request) {
   const admin = await getAuthenticatedAdmin(req);
   if (!admin) return unauthorizedResponse();
 
   const { searchParams } = new URL(req.url);
+  if (searchParams.get("all") === "1") {
+    try {
+      const paidOrders = await prisma.order.findMany({
+        where: { status: { in: ["PAID", "CHECKED_IN"] } },
+        orderBy: { createdAt: "desc" },
+        include: {
+          checkinLogs: {
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      });
+
+      const orders = paidOrders.map((order) => ({
+        orderCode: order.orderCode,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        ticketQuantity: order.ticketQuantity,
+        checkedInCount: order.checkedInCount,
+        status: order.status,
+        checkinLogs: order.checkinLogs,
+      }));
+
+      return NextResponse.json({ orders });
+    } catch {
+      return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
+    }
+  }
+
   const rawCode = searchParams.get("code");
   const rawQuery = searchParams.get("q") || rawCode;
   if (!rawQuery || !rawQuery.trim()) {
