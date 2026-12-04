@@ -3,7 +3,7 @@
 
 - **Thời gian:** 17h30 Thứ Bảy, ngày 09/01/2027
 - **Địa điểm:** Nhà hàng hoa viên Đệ Nhất — 21 Hoàng Việt, Phường Tân Sơn Nhất, TP. Hồ Chí Minh
-- **Đường dẫn đăng nhập Admin:** `https://<link-web-vercel-cua-ban>/admin` *(thay bằng link web chính thức Trưởng BTC gửi trong nhóm)*
+- **Đường dẫn đăng nhập Admin:** `https://donglaitrongtim.online/admin`
 - **Bản đẹp để in / xuất PDF gửi Zalo:** Mở file [`docs/staff-guide/HUONG_DAN_STAFF.html`](docs/staff-guide/HUONG_DAN_STAFF.html) bằng Chrome/Edge rồi bấm **"In / Lưu thành PDF"**.
 
 ---

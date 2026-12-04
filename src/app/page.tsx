@@ -158,7 +158,7 @@ export default function Home() {
                   <div className="flex items-start justify-between gap-3 bg-warm-dark/60 p-3.5 rounded-xl border border-white/10">
                     <div>
                       <p className="font-semibold text-white">Tiền nước tại địa điểm</p>
-                      <p className="text-xs text-warm-cream/65">Thanh toán trực tiếp cho Nhà hàng hoa viên Đệ Nhất</p>
+                      <p className="text-xs text-warm-cream/65">BTC thanh toán cho Nhà hàng hoa viên Đệ Nhất</p>
                     </div>
                     <span className="font-bold text-warm-cream shrink-0">45.000đ</span>
                   </div>
@@ -309,7 +309,7 @@ export default function Home() {
                 </li>
                 <li className="flex items-start gap-2.5">
                   <MapPin size={16} className="text-warm-orange shrink-0 mt-0.5" />
-                  <span>Đọng Band Studio — {LEGAL_INFO.address}</span>
+                  <span>{LEGAL_INFO.address}</span>
                 </li>
               </ul>
             </div>
@@ -318,7 +318,7 @@ export default function Home() {
 
           <div className="pt-8 border-t border-white/10 text-center">
             <p className="text-warm-cream/50 text-sm">
-              &copy; 2027 Đọng Lại Trong Tim - Đọng Band. Designed with ♥
+              &copy; Đọng Lại Trong Tim - Designed By Huỳnh Nhật Quang
             </p>
           </div>
         </div>
