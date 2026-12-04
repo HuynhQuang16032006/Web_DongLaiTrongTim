@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedAdmin, isSuperAdmin, unauthorizedResponse } from "@/lib/admin-auth";
+import {
+  getAuthenticatedAdmin,
+  isSuperAdmin,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
+const PENDING_EXPIRY_MS = 10 * 60 * 1000; // 10 phút
 
 export async function GET(req: Request) {
   const admin = await getAuthenticatedAdmin(req);
@@ -13,6 +19,15 @@ export async function GET(req: Request) {
   const canViewFinancials = isSuperAdmin(admin);
 
   try {
+    // Tự động cập nhật các đơn PENDING quá 10 phút sang EXPIRED để Dashboard luôn chính xác
+    await prisma.order.updateMany({
+      where: {
+        status: "PENDING",
+        createdAt: { lt: new Date(Date.now() - PENDING_EXPIRY_MS) },
+      },
+      data: { status: "EXPIRED" },
+    });
+
     const orders = await prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -112,6 +127,49 @@ export async function GET(req: Request) {
     );
   } catch (error) {
     console.error("Error fetching admin orders:", error);
+    return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
+  }
+}
+
+// DELETE ?scope=expired — Cho phép Super Admin dọn sạch hàng loạt đơn EXPIRED chưa check-in
+export async function DELETE(req: Request) {
+  const admin = await getAuthenticatedAdmin(req);
+  if (!admin) return unauthorizedResponse();
+  if (!isSuperAdmin(admin)) {
+    return forbiddenResponse("Chỉ Super Admin mới có quyền dọn đơn hết hạn");
+  }
+
+  const { searchParams } = new URL(req.url);
+  const scope = searchParams.get("scope");
+  if (scope !== "expired") {
+    return NextResponse.json({ message: "Tham số không hợp lệ" }, { status: 400 });
+  }
+
+  try {
+    const expiredOrders = await prisma.order.findMany({
+      where: {
+        status: "EXPIRED",
+        checkedInCount: 0,
+      },
+      select: { id: true, orderCode: true },
+    });
+
+    if (expiredOrders.length === 0) {
+      return NextResponse.json({ success: true, deletedCount: 0 });
+    }
+
+    const ids = expiredOrders.map((o) => o.id);
+    const codes = expiredOrders.map((o) => o.orderCode);
+
+    await prisma.$transaction([
+      prisma.foodOrder.deleteMany({ where: { orderCode: { in: codes } } }),
+      prisma.checkinLog.deleteMany({ where: { orderId: { in: ids } } }),
+      prisma.order.deleteMany({ where: { id: { in: ids } } }),
+    ]);
+
+    return NextResponse.json({ success: true, deletedCount: ids.length });
+  } catch (error) {
+    console.error("Error cleaning up expired orders:", error);
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
   }
 }

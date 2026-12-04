@@ -26,6 +26,8 @@ import {
   Filter,
   Download,
   Send,
+  EyeOff,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
@@ -83,7 +85,7 @@ interface DashboardData {
   };
 }
 
-type CheckinFilter = "ALL" | "CHECKED_IN_FULL" | "NOT_FULL_CHECKED_IN" | "UNPAID";
+type CheckinFilter = "ALL" | "CHECKED_IN_FULL" | "NOT_FULL_CHECKED_IN" | "PENDING_ONLY" | "EXPIRED_ONLY";
 
 function normalizeText(value: string): string {
   return value
@@ -113,6 +115,8 @@ export default function AdminDashboard() {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [checkinFilter, setCheckinFilter] = useState<CheckinFilter>("ALL");
+  const [hideExpired, setHideExpired] = useState(true);
+  const [cleaningExpired, setCleaningExpired] = useState(false);
   const [resendOrder, setResendOrder] = useState<OrderRecord | null>(null);
   const [resendEmail, setResendEmail] = useState("");
   const [resending, setResending] = useState(false);
@@ -156,15 +160,48 @@ export default function AdminDashboard() {
     router.push("/admin");
   };
 
-  const confirmPayment = async (orderId: string) => {
-    if (!confirm("Xác nhận đã nhận tiền và gửi vé cho đơn hàng này?")) return;
+  const confirmPayment = async (orderId: string, isExpired = false) => {
+    const promptMsg = isExpired
+      ? "Đơn này đã quá hạn 10 phút. Bạn xác nhận ĐÃ NHẬN ĐƯỢC TIỀN chuyển khoản và muốn duyệt gửi vé?"
+      : "Xác nhận đã nhận tiền và gửi vé cho đơn hàng này?";
+    if (!confirm(promptMsg)) return;
 
     try {
-      await axios.post(`/api/admin/orders/${orderId}/confirm`);
-      toast.success("Đã xác nhận thanh toán và gửi email vé!");
+      const res = await axios.post(`/api/admin/orders/${orderId}/confirm`);
+      if (res.data?.emailSent === false) {
+        toast.warning(
+          "Đã xác nhận thanh toán, nhưng gửi email vé thất bại! Vui lòng bấm nút 'Gửi lại vé'."
+        );
+      } else {
+        toast.success("Đã xác nhận thanh toán và gửi email vé!");
+      }
       fetchData(true);
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Không thể xác nhận");
+    }
+  };
+
+  const handleCleanupExpired = async () => {
+    const count = filterCounts.EXPIRED_ONLY;
+    if (count === 0) return;
+    if (
+      !confirm(
+        `Xóa vĩnh viễn toàn bộ ${count} đơn Hết hạn (EXPIRED) chưa check-in để làm gọn bảng quản lý?`
+      )
+    ) {
+      return;
+    }
+
+    setCleaningExpired(true);
+    try {
+      const res = await axios.delete("/api/admin/orders?scope=expired");
+      toast.success(`Đã dọn sạch ${res.data.deletedCount ?? count} đơn hết hạn!`);
+      if (checkinFilter === "EXPIRED_ONLY") setCheckinFilter("ALL");
+      fetchData(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Không thể dọn đơn hết hạn");
+    } finally {
+      setCleaningExpired(false);
     }
   };
 
@@ -261,6 +298,7 @@ export default function AdminDashboard() {
       let pendingDrinks = 0;
       const deliveredDrinks: Record<string, number> = {};
       for (const fo of order.foodOrders || []) {
+        if (fo.status === "CANCELLED") continue;
         let qty = 0;
         try {
           const items = JSON.parse(fo.items);
@@ -325,32 +363,41 @@ export default function AdminDashboard() {
   const filterCounts = useMemo(() => {
     let checkedInFull = 0;
     let notFullCheckedIn = 0;
-    let unpaid = 0;
+    let pendingOnly = 0;
+    let expiredOnly = 0;
 
     for (const order of allOrders) {
       if (isOrderFullyCheckedIn(order)) {
         checkedInFull++;
-      } else if (isOrderUnpaid(order)) {
-        unpaid++;
+      } else if (order.status === "PENDING") {
+        pendingOnly++;
+      } else if (order.status === "EXPIRED" || order.status === "CANCELLED") {
+        expiredOnly++;
       } else {
         notFullCheckedIn++;
       }
     }
 
     return {
-      ALL: allOrders.length,
+      ALL: hideExpired ? allOrders.length - expiredOnly : allOrders.length,
       CHECKED_IN_FULL: checkedInFull,
       NOT_FULL_CHECKED_IN: notFullCheckedIn,
-      UNPAID: unpaid,
+      PENDING_ONLY: pendingOnly,
+      EXPIRED_ONLY: expiredOnly,
     };
-  }, [allOrders]);
+  }, [allOrders, hideExpired]);
 
   const filteredOrders = useMemo(() => {
     const normalizedQuery = normalizeText(searchQuery);
     const digitsQuery = searchQuery.replace(/[\s.-]/g, "").toLowerCase();
 
     return allOrders.filter((order) => {
+      const isExpiredOrCancelled = order.status === "EXPIRED" || order.status === "CANCELLED";
+
       // 1. Lọc theo tab trạng thái check-in
+      if (checkinFilter === "ALL" && hideExpired && isExpiredOrCancelled && !normalizedQuery) {
+        return false;
+      }
       if (checkinFilter === "CHECKED_IN_FULL" && !isOrderFullyCheckedIn(order)) {
         return false;
       }
@@ -360,7 +407,10 @@ export default function AdminDashboard() {
       ) {
         return false;
       }
-      if (checkinFilter === "UNPAID" && !isOrderUnpaid(order)) {
+      if (checkinFilter === "PENDING_ONLY" && order.status !== "PENDING") {
+        return false;
+      }
+      if (checkinFilter === "EXPIRED_ONLY" && !isExpiredOrCancelled) {
         return false;
       }
 
@@ -374,7 +424,7 @@ export default function AdminDashboard() {
 
       return nameMatch || codeMatch || phoneMatch;
     });
-  }, [allOrders, checkinFilter, searchQuery]);
+  }, [allOrders, checkinFilter, hideExpired, searchQuery]);
 
   const hasActiveFilter = checkinFilter !== "ALL" || searchQuery.trim().length > 0;
 
@@ -492,6 +542,7 @@ export default function AdminDashboard() {
     const deliveredByAdmin: { adminName: string; qty: number }[] = [];
 
     for (const fo of foodOrders) {
+      if (fo.status === "CANCELLED") continue;
       let qty = 0;
       try {
         const items = JSON.parse(fo.items);
@@ -710,56 +761,100 @@ export default function AdminDashboard() {
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-warm-sand/60">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warm-brown mr-1">
-              <Filter size={13} /> Trạng thái:
-            </span>
-            {(
-              [
-                { key: "ALL", label: "Tất cả", count: filterCounts.ALL, activeClass: "bg-warm-dark text-white border-warm-dark" },
-                {
-                  key: "CHECKED_IN_FULL",
-                  label: "Đã check-in toàn bộ",
-                  count: filterCounts.CHECKED_IN_FULL,
-                  activeClass: "bg-blue-600 text-white border-blue-600",
-                },
-                {
-                  key: "NOT_FULL_CHECKED_IN",
-                  label: "Chưa check-in / Chưa đủ",
-                  count: filterCounts.NOT_FULL_CHECKED_IN,
-                  activeClass: "bg-warm-orange text-white border-warm-orange",
-                },
-                {
-                  key: "UNPAID",
-                  label: "Chờ thanh toán / Hết hạn",
-                  count: filterCounts.UNPAID,
-                  activeClass: "bg-amber-600 text-white border-amber-600",
-                },
-              ] as const
-            ).map((tab) => {
-              const isActive = checkinFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setCheckinFilter(tab.key)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                    isActive
-                      ? tab.activeClass
-                      : "bg-warm-cream/60 text-warm-dark border-warm-sand hover:bg-warm-sand/40"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[11px] ${
-                      isActive ? "bg-white/20 text-white" : "bg-white text-warm-brown"
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-warm-sand/60">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warm-brown mr-1">
+                <Filter size={13} /> Trạng thái:
+              </span>
+              {(
+                [
+                  {
+                    key: "ALL",
+                    label: hideExpired ? "Đơn hoạt động" : "Tất cả",
+                    count: filterCounts.ALL,
+                    activeClass: "bg-warm-dark text-white border-warm-dark",
+                  },
+                  {
+                    key: "CHECKED_IN_FULL",
+                    label: "Đã check-in toàn bộ",
+                    count: filterCounts.CHECKED_IN_FULL,
+                    activeClass: "bg-blue-600 text-white border-blue-600",
+                  },
+                  {
+                    key: "NOT_FULL_CHECKED_IN",
+                    label: "Chưa check-in / Chưa đủ",
+                    count: filterCounts.NOT_FULL_CHECKED_IN,
+                    activeClass: "bg-warm-orange text-white border-warm-orange",
+                  },
+                  {
+                    key: "PENDING_ONLY",
+                    label: "Đang chờ chuyển khoản",
+                    count: filterCounts.PENDING_ONLY,
+                    activeClass: "bg-amber-600 text-white border-amber-600",
+                  },
+                  {
+                    key: "EXPIRED_ONLY",
+                    label: "Hết hạn",
+                    count: filterCounts.EXPIRED_ONLY,
+                    activeClass: "bg-gray-600 text-white border-gray-600",
+                  },
+                ] as const
+              ).map((tab) => {
+                const isActive = checkinFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setCheckinFilter(tab.key)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                      isActive
+                        ? tab.activeClass
+                        : "bg-warm-cream/60 text-warm-dark border-warm-sand hover:bg-warm-sand/40"
                     }`}
                   >
-                    {tab.count}
-                  </span>
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] ${
+                        isActive ? "bg-white/20 text-white" : "bg-white text-warm-brown"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {filterCounts.EXPIRED_ONLY > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setHideExpired((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    hideExpired
+                      ? "bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200"
+                      : "bg-white text-warm-dark border-warm-sand hover:bg-warm-cream"
+                  }`}
+                >
+                  {hideExpired ? <EyeOff size={13} /> : <Eye size={13} />}
+                  {hideExpired
+                    ? `Đang ẩn ${filterCounts.EXPIRED_ONLY} đơn hết hạn`
+                    : "Đang hiện đơn hết hạn"}
                 </button>
-              );
-            })}
+
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={handleCleanupExpired}
+                    disabled={cleaningExpired}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors disabled:opacity-60"
+                  >
+                    {cleaningExpired ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                    Dọn {filterCounts.EXPIRED_ONLY} đơn hết hạn
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -800,9 +895,9 @@ export default function AdminDashboard() {
                     {isSuperAdmin && (
                       <td className="p-4">
                         <div className="flex gap-2">
-                          {order.status === "PENDING" && (
+                          {(order.status === "PENDING" || order.status === "EXPIRED") && (
                             <button
-                              onClick={() => confirmPayment(order.id)}
+                              onClick={() => confirmPayment(order.id, order.status === "EXPIRED")}
                               className="flex items-center gap-1.5 px-3 py-1.5 bg-warm-orange text-white rounded-lg text-xs font-medium hover:bg-warm-brown transition-colors"
                             >
                               <MailCheck size={14} /> Xác nhận tiền

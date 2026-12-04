@@ -14,17 +14,19 @@ export async function GET(req: Request) {
     });
 
     if (!order) return NextResponse.json({ message: "Mã vé không hợp lệ" }, { status: 404 });
-    if (order.status === "PENDING" || order.status === "EXPIRED") {
+    if (order.status === "PENDING" || order.status === "EXPIRED" || order.status === "CANCELLED") {
       return NextResponse.json({ message: "Vé chưa thanh toán hoặc chưa hợp lệ" }, { status: 400 });
     }
 
     let claimedDrinks = 0;
     order.foodOrders.forEach(fo => {
       if (fo.status !== "CANCELLED") {
-        const items = JSON.parse(fo.items);
-        items.forEach((item: any) => {
-          claimedDrinks += item.quantity;
-        });
+        try {
+          const items = JSON.parse(fo.items);
+          items.forEach((item: { quantity?: number }) => {
+            claimedDrinks += Number(item.quantity) || 0;
+          });
+        } catch {}
       }
     });
 
@@ -46,50 +48,84 @@ export async function POST(req: Request) {
   try {
     const { orderCode, tableNumber, items } = await req.json();
 
-    if (!orderCode || !tableNumber || !items || items.length === 0) {
+    const cleanCode = typeof orderCode === "string" ? orderCode.trim().toUpperCase() : "";
+    const cleanTable = typeof tableNumber === "string" ? tableNumber.trim().replace(/^bàn\s+/i, "") : "";
+
+    if (!cleanCode || !cleanTable || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ message: "Vui lòng điền đủ thông tin bàn và chọn nước" }, { status: 400 });
     }
 
-    const order = await prisma.order.findUnique({
-      where: { orderCode: orderCode.toUpperCase() },
-      include: { foodOrders: true }
-    });
-
-    if (!order) {
-      return NextResponse.json({ message: "Không tìm thấy mã vé này" }, { status: 404 });
-    }
-
-    let claimedDrinks = 0;
-    order.foodOrders.forEach(fo => {
-      const pastItems = JSON.parse(fo.items);
-      pastItems.forEach((item: any) => {
-        claimedDrinks += item.quantity;
-      });
-    });
-
-    const availableFree = Math.max(0, order.checkedInCount - claimedDrinks);
-
+    // Kiểm tra và làm sạch từng món (bắt buộc số lượng nguyên dương)
+    const sanitizedItems: { id?: number; name: string; quantity: number; category?: string; note: string }[] = [];
     let requestedQuantity = 0;
-    items.forEach((item: any) => {
-      requestedQuantity += item.quantity;
-    });
-
-    if (requestedQuantity > availableFree) {
-      return NextResponse.json({ 
-        message: `Lỗi: Với số lượng ${order.checkedInCount} người đã đến, bạn chỉ còn được chọn thêm ${availableFree} ly nước.` 
-      }, { status: 400 });
+    for (const raw of items) {
+      const qty = Number(raw?.quantity);
+      const name = typeof raw?.name === "string" ? raw.name.trim() : "";
+      if (!name || !Number.isInteger(qty) || qty <= 0) {
+        return NextResponse.json({ message: "Số lượng món nước không hợp lệ" }, { status: 400 });
+      }
+      requestedQuantity += qty;
+      sanitizedItems.push({
+        id: typeof raw?.id === "number" ? raw.id : undefined,
+        name,
+        quantity: qty,
+        category: typeof raw?.category === "string" ? raw.category : undefined,
+        note: typeof raw?.note === "string" ? raw.note.trim().slice(0, 200) : "",
+      });
     }
 
-    const foodOrder = await prisma.foodOrder.create({
-      data: {
-        orderCode: orderCode.toUpperCase(),
-        tableNumber,
-        items: JSON.stringify(items),
-        totalAmount: 0
+    // Thực hiện trong transaction để tránh race condition khi nhiều người dùng chung 1 mã vé đặt cùng lúc
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { orderCode: cleanCode },
+        include: { foodOrders: true },
+      });
+
+      if (!order) {
+        return { error: "Không tìm thấy mã vé này", status: 404 as const };
       }
+
+      if (order.status !== "PAID" && order.status !== "CHECKED_IN") {
+        return { error: "Vé chưa thanh toán hoặc không hợp lệ", status: 400 as const };
+      }
+
+      let claimedDrinks = 0;
+      order.foodOrders.forEach((fo) => {
+        if (fo.status === "CANCELLED") return;
+        try {
+          const pastItems = JSON.parse(fo.items);
+          pastItems.forEach((item: { quantity?: number }) => {
+            claimedDrinks += Number(item.quantity) || 0;
+          });
+        } catch {}
+      });
+
+      const availableFree = Math.max(0, order.checkedInCount - claimedDrinks);
+
+      if (requestedQuantity > availableFree) {
+        return {
+          error: `Lỗi: Với số lượng ${order.checkedInCount} người đã check-in, bạn chỉ còn được chọn thêm ${availableFree} ly nước.`,
+          status: 400 as const,
+        };
+      }
+
+      const foodOrder = await tx.foodOrder.create({
+        data: {
+          orderCode: cleanCode,
+          tableNumber: cleanTable,
+          items: JSON.stringify(sanitizedItems),
+          totalAmount: 0,
+        },
+      });
+
+      return { foodOrder };
     });
 
-    return NextResponse.json({ success: true, foodOrder }, { status: 201 });
+    if ("error" in result) {
+      return NextResponse.json({ message: result.error }, { status: result.status });
+    }
+
+    return NextResponse.json({ success: true, foodOrder: result.foodOrder }, { status: 201 });
   } catch (error) {
     console.error("Lỗi tạo đơn:", error);
     return NextResponse.json({ message: "Lỗi máy chủ nội bộ" }, { status: 500 });

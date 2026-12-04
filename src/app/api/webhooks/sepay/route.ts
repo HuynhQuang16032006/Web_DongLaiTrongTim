@@ -25,7 +25,8 @@ export async function POST(req: Request) {
 
     // 3. Trích xuất mã đơn hàng từ nội dung chuyển khoản (Ví dụ: DLTTABC123)
     // Dùng Regex để tìm mã bắt đầu bằng DLTT và theo sau là 6 ký tự
-    const orderCodeMatch = content.match(/DLTT[a-zA-Z0-9]{6}/i);
+    const contentText = typeof content === "string" ? content : "";
+    const orderCodeMatch = contentText.match(/DLTT[a-zA-Z0-9]{6}/i);
     if (!orderCodeMatch) {
       return NextResponse.json({ message: "Không tìm thấy mã đơn hàng trong nội dung" }, { status: 200 });
     }
@@ -41,8 +42,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Không tìm thấy đơn hàng trong hệ thống" }, { status: 200 });
     }
 
-    if (order.status === "PAID") {
+    if (order.status === "PAID" || order.status === "CHECKED_IN") {
       return NextResponse.json({ message: "Đơn hàng đã được thanh toán trước đó" }, { status: 200 });
+    }
+
+    if (order.status === "CANCELLED") {
+      return NextResponse.json({ message: "Đơn hàng đã bị hủy" }, { status: 200 });
     }
 
     // 5. Kiểm tra số tiền chuyển có đủ không (Cho phép chuyển thừa, nhưng không được thiếu)
@@ -50,26 +55,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Số tiền chuyển khoản không đủ" }, { status: 200 });
     }
 
-    // 6. Kiểm tra xem đơn hàng đã hết hạn chưa (quá 10 phút)
-    const now = new Date();
-    const expiryTime = new Date(order.createdAt.getTime() + 10 * 60 * 1000);
-    if (now > expiryTime) {
-      // Nếu đã hết hạn nhưng khách vẫn cố tình chuyển khoản, 
-      // hệ thống vẫn ghi nhận PAID (vì đã lỡ nhận tiền), Admin có thể hoàn tiền sau hoặc vẫn cho qua.
-      // Ở đây ta vẫn cho qua để đảm bảo khách không bị mất tiền oan.
-    }
-
-    // 7. Cập nhật trạng thái thành PAID
-    const updatedOrder = await prisma.order.update({
-      where: { orderCode },
-      data: { status: "PAID" }
+    // 6. Cập nhật có điều kiện trạng thái PENDING/EXPIRED -> PAID để tránh race condition
+    //    khi SePay retry song song và tuyệt đối không ghi đè ngược đơn đã CHECKED_IN
+    const updateResult = await prisma.order.updateMany({
+      where: {
+        orderCode,
+        status: { in: ["PENDING", "EXPIRED"] },
+      },
+      data: { status: "PAID" },
     });
 
-    // 8. Tự động gửi Email vé
-    try {
-      await sendTicketEmail(updatedOrder);
-    } catch (e) {
-      console.error("Gửi email vé thất bại:", e);
+    if (updateResult.count === 0) {
+      return NextResponse.json({ message: "Đơn hàng đã được xử lý trước đó" }, { status: 200 });
+    }
+
+    const updatedOrder = await prisma.order.findUnique({
+      where: { orderCode },
+    });
+
+    // 7. Tự động gửi Email vé
+    if (updatedOrder) {
+      try {
+        await sendTicketEmail(updatedOrder);
+      } catch (e) {
+        console.error("Gửi email vé thất bại:", e);
+      }
     }
 
     return NextResponse.json({ success: true, message: "Đã xác nhận thanh toán thành công" }, { status: 200 });

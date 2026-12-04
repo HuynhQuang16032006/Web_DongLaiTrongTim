@@ -36,14 +36,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       },
     });
 
-    // Send confirmation email
+    // Send confirmation email and report delivery status accurately
+    let emailSent = true;
+    let emailErrorMsg: string | undefined;
     try {
       await sendTicketEmail(updatedOrder);
-    } catch (emailError) {
+    } catch (emailError: unknown) {
+      emailSent = false;
+      emailErrorMsg = emailError instanceof Error ? emailError.message : "Lỗi gửi email SMTP";
       console.error("Gửi email thất bại:", emailError);
     }
 
-    return NextResponse.json({ success: true, order: updatedOrder }, { status: 200 });
+    return NextResponse.json(
+      {
+        success: true,
+        order: updatedOrder,
+        emailSent,
+        emailError: emailErrorMsg,
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Lỗi xác nhận đơn hàng:", error);
     return NextResponse.json({ message: "Lỗi máy chủ nội bộ" }, { status: 500 });

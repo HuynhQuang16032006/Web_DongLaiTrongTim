@@ -12,6 +12,8 @@ import {
   Volume2,
   VolumeX,
   History,
+  RotateCcw,
+  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -101,6 +103,30 @@ export default function KitchenDashboard() {
         router.push("/admin");
       } else {
         toast.error(e.response?.data?.message || "Lỗi cập nhật!");
+      }
+    } finally {
+      setSubmittingId(null);
+    }
+  };
+
+  const handleKitchenAction = async (id: string, tableNumber: string, action: "UNDO" | "CANCEL") => {
+    const confirmText =
+      action === "UNDO"
+        ? `Hoàn tác đơn của Bàn ${tableNumber} quay lại danh sách "Đang chờ làm"?`
+        : `Hủy đơn nước của Bàn ${tableNumber}? Số ly trong đơn này sẽ được hoàn lại để khách chọn món mới.`;
+    if (!confirm(confirmText)) return;
+
+    setSubmittingId(id);
+    try {
+      const res = await axios.patch("/api/admin/kitchen", { id, action });
+      toast.success(res.data.message || "Đã cập nhật đơn nước!");
+      fetchOrders();
+    } catch (e: any) {
+      if (e.response?.status === 401) {
+        router.push("/admin");
+      } else {
+        toast.error(e.response?.data?.message || "Không thể cập nhật đơn nước!");
+        fetchOrders();
       }
     } finally {
       setSubmittingId(null);
@@ -256,11 +282,11 @@ export default function KitchenDashboard() {
                     </ul>
                   </div>
 
-                  <div className="p-4 pt-0">
+                  <div className="p-4 pt-0 flex items-center gap-2">
                     <button
                       onClick={() => markDelivered(order.id)}
                       disabled={submittingId === order.id}
-                      className="w-full py-3 bg-warm-orange hover:bg-green-600 text-white font-medium rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                      className="flex-1 py-3 bg-warm-orange hover:bg-green-600 text-white font-medium rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                     >
                       {submittingId === order.id ? (
                         <Loader2 size={18} className="animate-spin" />
@@ -268,6 +294,15 @@ export default function KitchenDashboard() {
                         <CheckCircle2 size={18} />
                       )}
                       Đã giao xong
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleKitchenAction(order.id, order.tableNumber, "CANCEL")}
+                      disabled={submittingId === order.id}
+                      className="px-3.5 py-3 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-medium rounded-xl transition-colors flex items-center justify-center gap-1.5 text-sm disabled:opacity-60"
+                      title="Hủy đơn và hoàn lại suất ly cho khách"
+                    >
+                      <XCircle size={17} /> Hủy
                     </button>
                   </div>
                 </div>
@@ -342,6 +377,22 @@ export default function KitchenDashboard() {
                         </li>
                       ))}
                     </ul>
+                  </div>
+
+                  <div className="p-4 pt-0">
+                    <button
+                      type="button"
+                      onClick={() => handleKitchenAction(order.id, order.tableNumber, "UNDO")}
+                      disabled={submittingId === order.id}
+                      className="w-full py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium rounded-xl transition-colors flex items-center justify-center gap-1.5 text-sm disabled:opacity-60"
+                    >
+                      {submittingId === order.id ? (
+                        <Loader2 size={16} className="animate-spin" />
+                      ) : (
+                        <RotateCcw size={15} />
+                      )}
+                      Hoàn tác về chờ làm
+                    </button>
                   </div>
                 </div>
               );

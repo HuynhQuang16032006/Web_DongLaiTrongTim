@@ -4,40 +4,140 @@ import { getAuthenticatedAdmin, unauthorizedResponse } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
-// GET dùng để kiểm tra mã vé trước khi checkin (trả về tổng vé, đã checkin, lịch sử checkin)
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim();
+}
+
+function extractOrderCode(raw: string): string | null {
+  const match = raw.trim().match(/DLTT[a-zA-Z0-9]{6}/i);
+  return match ? match[0].toUpperCase() : null;
+}
+
+// GET hỗ trợ cả ?code= (quét QR/mã vé) và ?q= (tìm theo mã vé, tên khách không dấu hoặc SĐT)
 export async function GET(req: Request) {
   const admin = await getAuthenticatedAdmin(req);
   if (!admin) return unauthorizedResponse();
 
   const { searchParams } = new URL(req.url);
-  const code = searchParams.get("code");
-  if (!code) return NextResponse.json({ message: "Thiếu mã vé" }, { status: 400 });
+  const rawCode = searchParams.get("code");
+  const rawQuery = searchParams.get("q") || rawCode;
+  if (!rawQuery || !rawQuery.trim()) {
+    return NextResponse.json({ message: "Vui lòng nhập mã vé, tên khách hoặc SĐT" }, { status: 400 });
+  }
 
   try {
-    const order = await prisma.order.findUnique({
-      where: { orderCode: code.toUpperCase() },
+    const trimmed = rawQuery.trim();
+    const extractedCode = extractOrderCode(trimmed);
+
+    // 1. Nếu có dạng mã vé DLTTxxxxxx -> tra chính xác theo orderCode trước
+    if (extractedCode) {
+      const order = await prisma.order.findUnique({
+        where: { orderCode: extractedCode },
+        include: {
+          checkinLogs: {
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      });
+      if (!order) return NextResponse.json({ message: "Không tìm thấy vé" }, { status: 404 });
+      if (order.status === "PENDING" || order.status === "EXPIRED" || order.status === "CANCELLED") {
+        return NextResponse.json(
+          { message: `Vé chưa thanh toán hoặc đã huỷ (${order.status})` },
+          { status: 400 }
+        );
+      }
+
+      const payload = {
+        orderCode: order.orderCode,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        ticketQuantity: order.ticketQuantity,
+        checkedInCount: order.checkedInCount,
+        status: order.status,
+        checkinLogs: order.checkinLogs,
+      };
+      return NextResponse.json({ mode: "single", order: payload, ...payload });
+    }
+
+    // 2. Nếu chỉ truyền ?code= mà không khớp mẫu DLTTxxxxxx -> tìm trực tiếp orderCode viết hoa
+    if (rawCode && !searchParams.get("q")) {
+      const order = await prisma.order.findUnique({
+        where: { orderCode: trimmed.toUpperCase() },
+        include: {
+          checkinLogs: {
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      });
+      if (!order) return NextResponse.json({ message: "Không tìm thấy vé" }, { status: 404 });
+      if (order.status === "PENDING" || order.status === "EXPIRED" || order.status === "CANCELLED") {
+        return NextResponse.json(
+          { message: `Vé chưa thanh toán hoặc đã huỷ (${order.status})` },
+          { status: 400 }
+        );
+      }
+      const payload = {
+        orderCode: order.orderCode,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        ticketQuantity: order.ticketQuantity,
+        checkedInCount: order.checkedInCount,
+        status: order.status,
+        checkinLogs: order.checkinLogs,
+      };
+      return NextResponse.json({ mode: "single", order: payload, ...payload });
+    }
+
+    // 3. Tìm kiếm linh hoạt theo Tên (không dấu), SĐT hoặc 1 phần mã vé trong các đơn đã thanh toán
+    const normalizedQuery = normalizeText(trimmed);
+    const digitsQuery = trimmed.replace(/\D/g, "");
+
+    const paidOrders = await prisma.order.findMany({
+      where: { status: { in: ["PAID", "CHECKED_IN"] } },
+      orderBy: { createdAt: "desc" },
       include: {
         checkinLogs: {
           orderBy: { createdAt: "asc" },
         },
       },
     });
-    if (!order) return NextResponse.json({ message: "Không tìm thấy vé" }, { status: 404 });
-    if (order.status === "PENDING" || order.status === "EXPIRED") {
+
+    const matches = paidOrders
+      .filter((order) => {
+        const nameMatch = normalizeText(order.customerName).includes(normalizedQuery);
+        const codeMatch = order.orderCode.toLowerCase().includes(normalizedQuery);
+        const phoneClean = order.customerPhone.replace(/\D/g, "");
+        const phoneMatch = digitsQuery.length >= 3 && phoneClean.includes(digitsQuery);
+        return nameMatch || codeMatch || phoneMatch;
+      })
+      .slice(0, 15)
+      .map((order) => ({
+        orderCode: order.orderCode,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        ticketQuantity: order.ticketQuantity,
+        checkedInCount: order.checkedInCount,
+        status: order.status,
+        checkinLogs: order.checkinLogs,
+      }));
+
+    if (matches.length === 0) {
       return NextResponse.json(
-        { message: `Vé chưa thanh toán hoặc đã huỷ (${order.status})` },
-        { status: 400 }
+        { message: "Không tìm thấy vé đã thanh toán khớp với mã vé, tên hoặc SĐT này" },
+        { status: 404 }
       );
     }
 
-    return NextResponse.json({
-      orderCode: order.orderCode,
-      customerName: order.customerName,
-      ticketQuantity: order.ticketQuantity,
-      checkedInCount: order.checkedInCount,
-      status: order.status,
-      checkinLogs: order.checkinLogs,
-    });
+    if (matches.length === 1) {
+      return NextResponse.json({ mode: "single", order: matches[0], ...matches[0] });
+    }
+
+    return NextResponse.json({ mode: "multiple", matches });
   } catch {
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
   }

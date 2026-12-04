@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import axios from "axios";
-import { Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2 } from "lucide-react";
+import { Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2, Minus, Plus, Phone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Html5QrcodeScanner } from "html5-qrcode";
@@ -23,6 +23,7 @@ export default function CheckinPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [orderInfo, setOrderInfo] = useState<any>(null);
+  const [searchMatches, setSearchMatches] = useState<any[]>([]);
   const [checkinCount, setCheckinCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
@@ -51,27 +52,42 @@ export default function CheckinPage() {
     router.push("/admin");
   };
 
+  const selectOrderForCheckin = (order: any) => {
+    setOrderInfo(order);
+    setOrderCode(order.orderCode);
+    setSearchMatches([]);
+    setError("");
+    const available = order.ticketQuantity - order.checkedInCount;
+    setCheckinCount(Math.max(1, available));
+    if (available > 0) {
+      playSuccessBeep();
+    } else {
+      playErrorBeep();
+    }
+  };
+
   const handleCheckTicket = async (e?: React.FormEvent, scannedCode?: string) => {
     if (e) e.preventDefault();
-    const codeToSearch = scannedCode || orderCode;
-    if (!codeToSearch) return;
+    const rawInput = (scannedCode || orderCode).trim();
+    if (!rawInput) return;
 
     setLoading(true);
     setError("");
     setOrderInfo(null);
+    setSearchMatches([]);
     setSuccessMsg("");
 
     try {
+      const paramKey = scannedCode ? "code" : "q";
       const res = await axios.get(
-        `/api/admin/checkin?code=${codeToSearch.trim().toUpperCase()}&t=${Date.now()}`
+        `/api/admin/checkin?${paramKey}=${encodeURIComponent(rawInput)}&t=${Date.now()}`
       );
-      setOrderInfo(res.data);
-      const available = res.data.ticketQuantity - res.data.checkedInCount;
-      setCheckinCount(Math.max(1, available));
-      if (available > 0) {
+      if (res.data.mode === "multiple" && Array.isArray(res.data.matches)) {
+        setSearchMatches(res.data.matches);
         playSuccessBeep();
       } else {
-        playErrorBeep();
+        const order = res.data.order || res.data;
+        selectOrderForCheckin(order);
       }
     } catch (err: any) {
       if (err.response?.status === 401) {
@@ -147,6 +163,7 @@ export default function CheckinPage() {
   const handleResumeScanner = () => {
     setSuccessMsg("");
     setOrderInfo(null);
+    setSearchMatches([]);
     setOrderCode("");
     setError("");
     if (scannerRef.current) {
@@ -197,14 +214,14 @@ export default function CheckinPage() {
             <form onSubmit={handleCheckTicket} className="space-y-4">
               <div>
                 <label className="block text-left text-sm font-medium text-warm-dark mb-1">
-                  Mã vé (VD: DLTT123456)
+                  Tìm bằng Mã vé, Tên khách hoặc Số điện thoại
                 </label>
                 <div className="relative">
                   <input
                     type="text"
                     required
-                    className="w-full px-4 py-3 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 uppercase font-mono tracking-wider"
-                    placeholder="Nhập mã nếu không quét được..."
+                    className="w-full px-4 py-3 pr-14 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 tracking-wide"
+                    placeholder="VD: DLTT..., Nguyễn Văn A, 0931..."
                     value={orderCode}
                     onChange={(e) => setOrderCode(e.target.value)}
                   />
@@ -212,12 +229,55 @@ export default function CheckinPage() {
                     type="submit"
                     disabled={loading}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-warm-dark text-white rounded-lg hover:bg-black transition-colors disabled:opacity-50 flex items-center gap-2"
+                    aria-label="Tìm kiếm vé"
                   >
                     {loading ? <Loader2 size={20} className="animate-spin" /> : <Search size={20} />}
                   </button>
                 </div>
               </div>
             </form>
+
+            {searchMatches.length > 0 && (
+              <div className="mt-5 space-y-2.5 animate-in fade-in">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warm-brown">
+                  Tìm thấy {searchMatches.length} vé — chạm để chọn check-in:
+                </p>
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {searchMatches.map((item) => {
+                    const remaining = item.ticketQuantity - item.checkedInCount;
+                    return (
+                      <button
+                        key={item.orderCode}
+                        type="button"
+                        onClick={() => selectOrderForCheckin(item)}
+                        className="w-full text-left p-3.5 rounded-xl border border-warm-sand bg-warm-cream/40 hover:bg-warm-orange/10 hover:border-warm-orange/40 transition-colors flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-warm-dark truncate">{item.customerName}</p>
+                          <div className="flex items-center gap-2 text-xs text-warm-brown mt-0.5 flex-wrap">
+                            <span className="font-mono font-semibold text-warm-orange">{item.orderCode}</span>
+                            {item.customerPhone && (
+                              <span className="inline-flex items-center gap-1">
+                                <Phone size={11} /> {item.customerPhone}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                            remaining > 0
+                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                              : "bg-blue-100 text-blue-800 border border-blue-200"
+                          }`}
+                        >
+                          {item.checkedInCount}/{item.ticketQuantity} đã vào
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {orderInfo && (
@@ -258,25 +318,44 @@ export default function CheckinPage() {
               )}
 
               {orderInfo.ticketQuantity - orderInfo.checkedInCount > 0 ? (
-                <div className="bg-warm-orange/10 p-6 rounded-2xl border border-warm-orange/20 space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="bg-warm-orange/10 p-5 sm:p-6 rounded-2xl border border-warm-orange/20 space-y-4">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
                     <label className="text-warm-dark font-medium flex items-center gap-2">
-                      <Users size={18} className="text-warm-orange" />
-                      Số khách ĐANG CÓ MẶT (bây giờ)
+                      <Users size={18} className="text-warm-orange shrink-0" />
+                      Số khách ĐANG CÓ MẶT
                     </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max={orderInfo.ticketQuantity - orderInfo.checkedInCount}
-                      value={checkinCount}
-                      onChange={(e) => setCheckinCount(parseInt(e.target.value) || 1)}
-                      className="w-20 text-center px-3 py-2 rounded-lg border border-warm-orange focus:outline-none focus:ring-2 focus:ring-warm-orange text-lg font-bold"
-                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCheckinCount((prev) => Math.max(1, prev - 1))}
+                        disabled={checkinCount <= 1}
+                        className="w-11 h-11 rounded-xl bg-white border border-warm-orange/40 text-warm-dark flex items-center justify-center hover:bg-warm-cream active:scale-95 transition-all disabled:opacity-40"
+                        aria-label="Giảm số khách"
+                      >
+                        <Minus size={18} />
+                      </button>
+                      <span className="w-12 text-center text-2xl font-bold text-warm-dark select-none">
+                        {checkinCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCheckinCount((prev) =>
+                            Math.min(orderInfo.ticketQuantity - orderInfo.checkedInCount, prev + 1)
+                          )
+                        }
+                        disabled={checkinCount >= orderInfo.ticketQuantity - orderInfo.checkedInCount}
+                        className="w-11 h-11 rounded-xl bg-warm-orange text-white flex items-center justify-center hover:bg-warm-brown active:scale-95 transition-all disabled:opacity-40"
+                        aria-label="Tăng số khách"
+                      >
+                        <Plus size={18} />
+                      </button>
+                    </div>
                   </div>
                   <button
                     onClick={submitCheckin}
                     disabled={submitting}
-                    className="w-full py-3 bg-warm-orange text-white font-bold rounded-xl hover:bg-warm-brown transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-3.5 bg-warm-orange text-white font-bold rounded-xl hover:bg-warm-brown transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-base"
                   >
                     {submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
                     Xác nhận cho {checkinCount} khách vào
