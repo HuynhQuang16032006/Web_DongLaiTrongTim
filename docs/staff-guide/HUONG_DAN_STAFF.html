@@ -17,14 +17,15 @@
 
     * {
       box-sizing: border-box;
+      font-synthesis: none;
     }
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: Arial, Helvetica, sans-serif;
       background-color: var(--cream);
       color: var(--dark);
-      line-height: 1.65;
+      line-height: 1.62;
     }
 
     /* Sticky Print Bar */
@@ -46,7 +47,6 @@
     .topbar-title {
       font-weight: 700;
       font-size: 15px;
-      letter-spacing: 0.2px;
     }
 
     .print-btn {
@@ -56,21 +56,16 @@
       border-radius: 999px;
       padding: 9px 18px;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      transition: background 0.2s;
-    }
-
-    .print-btn:hover {
-      background: #be6636;
     }
 
     .container {
       max-width: 960px;
-      margin: 28px auto 64px;
+      margin: 26px auto 56px;
       padding: 0 20px;
     }
 
@@ -78,9 +73,9 @@
     .hero {
       background: linear-gradient(135deg, #3E2723 0%, #6D3B23 60%, #B85F31 100%);
       color: #fff;
-      border-radius: 24px;
-      padding: 36px 32px;
-      margin-bottom: 28px;
+      border-radius: 22px;
+      padding: 32px 30px;
+      margin-bottom: 24px;
       box-shadow: 0 12px 32px rgba(62, 39, 35, 0.18);
     }
 
@@ -91,35 +86,36 @@
       padding: 5px 14px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.8px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .hero h1 {
       margin: 0 0 8px;
-      font-size: 30px;
+      font-size: 28px;
+      font-weight: 700;
       line-height: 1.25;
     }
 
     .hero p {
-      margin: 0 0 20px;
-      color: rgba(253, 251, 247, 0.88);
-      font-size: 15px;
+      margin: 0 0 18px;
+      color: rgba(253, 251, 247, 0.9);
+      font-size: 14.5px;
     }
 
     .event-meta {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
     }
 
     .meta-box {
-      background: rgba(255, 255, 255, 0.11);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 14px;
-      padding: 12px 16px;
+      padding: 11px 15px;
       font-size: 13.5px;
     }
 
@@ -127,7 +123,7 @@
       display: block;
       font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.7px;
+      letter-spacing: 0.6px;
       color: #FFD7B8;
       margin-bottom: 3px;
     }
@@ -136,9 +132,9 @@
     .section {
       background: #fff;
       border: 1px solid var(--sand);
-      border-radius: 20px;
-      padding: 26px 28px;
-      margin-bottom: 22px;
+      border-radius: 18px;
+      padding: 24px 26px;
+      margin-bottom: 20px;
       box-shadow: 0 4px 14px rgba(62, 39, 35, 0.04);
     }
 
@@ -146,19 +142,21 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
       border-bottom: 2px solid var(--cream);
+      page-break-after: avoid;
+      break-after: avoid;
     }
 
     .step-num {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 10px;
       background: var(--orange);
       color: #fff;
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -167,46 +165,57 @@
 
     .section h2 {
       margin: 0;
-      font-size: 21px;
+      font-size: 19.5px;
+      font-weight: 700;
       color: var(--dark);
     }
 
     .section h3 {
-      margin: 18px 0 8px;
-      font-size: 16px;
+      margin: 16px 0 8px;
+      font-size: 15.5px;
+      font-weight: 700;
       color: var(--brown);
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    p {
+      margin: 0 0 10px;
+      font-size: 14px;
     }
 
     ul, ol {
       padding-left: 20px;
-      margin: 8px 0 14px;
+      margin: 6px 0 12px;
+      font-size: 14px;
     }
 
     li {
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
     code {
       background: #F6EFE7;
       color: #9A3412;
-      padding: 2px 7px;
-      border-radius: 6px;
+      padding: 2px 6px;
+      border-radius: 5px;
       font-family: Consolas, Monaco, monospace;
-      font-size: 0.92em;
+      font-size: 0.9em;
     }
 
     /* Tables */
     table {
       width: 100%;
       border-collapse: collapse;
-      margin: 12px 0;
-      font-size: 14px;
+      margin: 10px 0;
+      font-size: 13.5px;
     }
 
     th, td {
       text-align: left;
-      padding: 10px 12px;
+      padding: 9px 11px;
       border-bottom: 1px solid var(--sand);
+      vertical-align: top;
     }
 
     th {
@@ -215,16 +224,23 @@
       font-weight: 700;
     }
 
+    tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
     tr:last-child td {
       border-bottom: none;
     }
 
     /* Callouts */
     .callout {
-      border-radius: 14px;
-      padding: 14px 16px;
-      margin: 14px 0;
-      font-size: 14px;
+      border-radius: 12px;
+      padding: 12px 15px;
+      margin: 12px 0;
+      font-size: 13.5px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
 
     .callout-tip {
@@ -244,33 +260,33 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      margin: 12px 0;
+      gap: 7px;
+      margin: 10px 0;
     }
 
     .flow-node {
       background: #FAF5EE;
       border: 1px solid var(--sand);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 13px;
-      font-weight: 600;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
       color: var(--dark);
     }
 
     .flow-arrow {
       color: var(--orange);
       font-weight: 700;
-      font-size: 18px;
+      font-size: 16px;
     }
 
     /* Screenshot Figures */
     figure {
-      margin: 18px 0;
-      padding: 10px;
+      margin: 14px 0;
+      padding: 9px;
       background: var(--cream);
       border: 1px solid var(--sand);
-      border-radius: 16px;
+      border-radius: 14px;
       break-inside: avoid;
       page-break-inside: avoid;
     }
@@ -279,31 +295,38 @@
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 10px;
+      border-radius: 8px;
       border: 1px solid rgba(62, 39, 35, 0.08);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    figure.mobile-fig {
+      max-width: 360px;
+      margin-left: auto;
+      margin-right: auto;
     }
 
     figcaption {
       text-align: center;
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--brown);
-      font-weight: 600;
-      margin-top: 8px;
+      font-weight: 700;
+      margin-top: 7px;
     }
 
     /* Two-column permission grid */
     .perm-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-top: 12px;
+      gap: 12px;
+      margin-top: 10px;
     }
 
     .perm-card {
-      border-radius: 14px;
-      padding: 14px 16px;
-      font-size: 14px;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
 
     .perm-allow {
@@ -317,16 +340,17 @@
     }
 
     .perm-card h4 {
-      margin: 0 0 8px;
-      font-size: 14.5px;
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     .footer {
       text-align: center;
       color: var(--brown);
       font-size: 13.5px;
-      margin-top: 28px;
-      padding-top: 18px;
+      margin-top: 24px;
+      padding-top: 16px;
       border-top: 1px solid var(--sand);
     }
 
@@ -335,17 +359,23 @@
         grid-template-columns: 1fr;
       }
       .section {
-        padding: 20px 16px;
+        padding: 18px 16px;
       }
       .hero {
-        padding: 26px 20px;
+        padding: 24px 18px;
       }
     }
 
-    /* Clean Print / PDF Rules */
+    @page {
+      size: A4 portrait;
+      margin: 12mm 12mm 14mm 12mm;
+    }
+
     @media print {
       body {
         background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
       .topbar {
         display: none !important;
@@ -356,32 +386,34 @@
         max-width: 100%;
       }
       .hero {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
         box-shadow: none;
+        padding: 24px 22px;
+        margin-bottom: 16px;
       }
       .section {
         box-shadow: none;
-        break-inside: avoid-page;
+        padding: 18px 20px;
+        margin-bottom: 14px;
       }
       figure {
         break-inside: avoid;
+        page-break-inside: avoid;
       }
     }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="topbar-title">🎵 Cẩm Nang Staff — Đọng Lại Trong Tim 2027</div>
+    <div class="topbar-title">🎵 Cẩm Nang Staff (Phiên bản mới) — Đọng Lại Trong Tim 2027</div>
     <button class="print-btn" onclick="window.print()">🖨️ In / Lưu thành PDF gửi Zalo</button>
   </div>
 
   <div class="container">
     <!-- HERO -->
     <header class="hero">
-      <div class="hero-badge">Tài liệu nội bộ Ban Tổ Chức — Đọng Band</div>
+      <div class="hero-badge">Tài liệu nội bộ Ban Tổ Chức — Cập nhật giao diện mới nhất</div>
       <h1>Hướng Dẫn Sử Dụng Hệ Thống Dành Cho Staff</h1>
-      <p>Quy trình đăng nhập, soát vé QR Check-in, vận hành Quầy Bar / Bếp và theo dõi Thống kê đồ uống trong đêm diễn.</p>
+      <p>Quy trình đăng nhập, soát vé Check-in 0ms đa thiết bị (QR Tiếng Việt), vận hành Quầy Bar / Bếp, Thống kê đồ uống và hỗ trợ khách gọi nước tại bàn.</p>
       <div class="event-meta">
         <div class="meta-box">
           <strong>Thời gian tổ chức</strong>
@@ -452,25 +484,24 @@
         <div class="perm-card perm-allow">
           <h4>✅ Staff được phép thao tác</h4>
           <ul>
-            <li>Xem Dashboard tổng vé đã bán (<code>/ 120</code>) &amp; số khách đã đến.</li>
-            <li>Tìm kiếm khách (Tên không dấu / SĐT / Mã vé) &amp; Lọc check-in.</li>
-            <li>Quét QR / Nhập mã <strong>Check-in vé</strong> tại cửa.</li>
-            <li>Vận hành <strong>Quầy nước / Bếp</strong> &amp; xem <strong>Thống kê món</strong>.</li>
-            <li>Tự <strong>Đổi mật khẩu</strong> cá nhân ngay trên giao diện.</li>
+            <li>Xem Dashboard (tổng vé <code>/ 120</code>, khách đã đến), tìm không dấu &amp; 5 bộ lọc.</li>
+            <li><strong>Check-in vé:</strong> Quét QR Tiếng Việt, chọn ảnh vé, hoặc tìm Tên/SĐT 0ms.</li>
+            <li><strong>Quầy nước / Bếp:</strong> Giao xong, Hủy đơn (hoàn ly), Hoàn tác về chờ làm.</li>
+            <li>Xem <strong>Thống kê món</strong> (<code>Đã giao n/m</code>) &amp; tự <strong>Đổi mật khẩu</strong>.</li>
           </ul>
         </div>
         <div class="perm-card perm-deny">
           <h4>🔒 Giới hạn (chỉ Super Admin)</h4>
           <ul>
             <li>Ẩn Tổng tiền quyên góp, Tổng doanh thu &amp; số tiền từng đơn.</li>
-            <li>Không vào mục Sao kê &amp; Quản lý tài khoản.</li>
-            <li>Không Xác nhận tiền tay, Gửi lại vé hoặc Xóa đơn hàng.</li>
+            <li>Không vào mục Sao kê, Xuất Excel &amp; Quản lý tài khoản.</li>
+            <li>Không Xác nhận tiền tay, Gửi lại vé hoặc Xóa / Dọn đơn hàng.</li>
           </ul>
         </div>
       </div>
 
       <div class="callout callout-tip">
-        <strong>Đồng bộ tức thì giữa mọi máy:</strong> Tất cả tài khoản có thể dùng cùng lúc trên nhiều điện thoại. Khi một bạn vừa check-in khách hoặc giao nước xong, hệ thống tự ghi rõ tên bạn và cập nhật sang tất cả máy khác trong vòng <strong>3 giây</strong>.
+        <strong>Đồng bộ tức thì giữa Điện thoại / iPad / Laptop:</strong> Tất cả thành viên dùng tài khoản riêng song song. Mọi thao tác Check-in, Giao nước, Hủy hoặc Hoàn tác đều gắn rõ tên bạn và cập nhật sang các máy khác trong <strong>3–5 giây</strong>.
       </div>
 
       <h3>Sơ đồ luồng làm việc đêm diễn</h3>
@@ -479,11 +510,11 @@
         <span class="flow-arrow">→</span>
         <div class="flow-node">2. Đổi mật khẩu lần đầu</div>
         <span class="flow-arrow">→</span>
-        <div class="flow-node">3. Check-in QR tại cửa</div>
+        <div class="flow-node">3. Check-in QR / Tìm 0ms</div>
         <span class="flow-arrow">→</span>
-        <div class="flow-node">4. Quầy Bar nghe chuông &amp; giao nước</div>
+        <div class="flow-node">4. Khách quét QR bàn gọi nước</div>
         <span class="flow-arrow">→</span>
-        <div class="flow-node">5. Đối soát Thống kê (n/m)</div>
+        <div class="flow-node">5. Quầy Bar giao &amp; đối soát n/m</div>
       </div>
     </section>
 
@@ -494,8 +525,8 @@
         <h2>Đăng nhập &amp; Bắt buộc đổi mật khẩu lần đầu</h2>
       </div>
       <ol>
-        <li>Mở trình duyệt <strong>Safari</strong> (iPhone) hoặc <strong>Chrome</strong> (Android) — <em>tránh mở bên trong Zalo/Messenger để dùng được camera</em>.</li>
-        <li>Truy cập đường dẫn <code>/admin</code>, nhập <strong>Tên đăng nhập</strong> (viết hoa đúng chữ <code>DLTT</code>) và mật khẩu mặc định <code>DLTT2027</code>, bấm <strong>Đăng nhập</strong>.</li>
+        <li>Mở trình duyệt gốc <strong>Safari</strong> (iPhone/iPad) hoặc <strong>Chrome</strong> (Android/Laptop) — <em>không mở bên trong Zalo/Messenger để tránh bị khóa quyền Camera</em>.</li>
+        <li>Truy cập <code>https://donglaitrongtim.online/admin</code>, nhập <strong>Tên đăng nhập</strong> (chú ý viết hoa <code>DLTT</code>) và mật khẩu mặc định <code>DLTT2027</code>, bấm <strong>Đăng nhập</strong>.</li>
       </ol>
       <figure>
         <img src="01-login.png" alt="Màn hình đăng nhập Admin" />
@@ -503,11 +534,11 @@
       </figure>
 
       <ol start="3">
-        <li>Ngay lần đăng nhập đầu tiên, hệ thống bật hộp thoại <strong>Đổi mật khẩu lần đầu</strong>. Nhập <code>DLTT2027</code> vào ô mật khẩu hiện tại, đặt mật khẩu cá nhân mới (tối thiểu 6 ký tự) rồi bấm <strong>Lưu mật khẩu mới</strong>.</li>
+        <li>Ngay lần đăng nhập đầu tiên, hộp thoại <strong>Đổi mật khẩu lần đầu</strong> sẽ hiện ra. Nhập <code>DLTT2027</code> vào ô mật khẩu hiện tại, đặt mật khẩu cá nhân mới (tối thiểu 6 ký tự) rồi bấm <strong>Lưu mật khẩu mới</strong>.</li>
       </ol>
       <figure>
         <img src="02-first-login-password.png" alt="Hộp thoại bắt buộc đổi mật khẩu lần đầu" />
-        <figcaption>Hình 2: Bắt buộc đổi sang mật khẩu cá nhân ngay ở lần đăng nhập đầu tiên</figcaption>
+        <figcaption>Hình 2: Bắt buộc đổi sang mật khẩu cá nhân ở lần đăng nhập đầu tiên</figcaption>
       </figure>
     </section>
 
@@ -515,47 +546,51 @@
     <section class="section">
       <div class="section-header">
         <span class="step-num">3</span>
-        <h2>Theo dõi Dashboard, Tìm kiếm &amp; Lọc trạng thái Check-in</h2>
+        <h2>Theo dõi Dashboard, Tìm kiếm &amp; Bộ lọc 5 trạng thái mới</h2>
       </div>
       <ul>
-        <li>Góc trên hiển thị tên tài khoản của bạn, nhãn <strong>● Đồng bộ tự động</strong> (3 giây/lần) và thanh nút điều hướng nhanh.</li>
-        <li><strong>Cột Trạng thái Checkin:</strong> Hiện rõ tên từng Admin đã soát vé (VD: <code>Quốc Việt - Checkin toàn bộ</code> hoặc <code>Quốc Việt - Checkin 2/3</code>). Nếu 2 người cùng check-in cho 1 nhóm vé, hệ thống hiển thị đầy đủ cả 2 người.</li>
-        <li><strong>Cột Gọi món:</strong> Hiện <code>Đã gọi n món</code> khi khách mới đặt và đổi sang màu xanh <code>Quốc Việt - Đã giao n món</code> khi quầy nước đã giao xong.</li>
+        <li>Góc trên hiển thị tên bạn, nhãn <strong>● Đồng bộ tự động</strong> (3 giây/lần) và thanh nút điều hướng nhanh.</li>
+        <li><strong>5 tab lọc trạng thái:</strong> <code>Đơn hoạt động</code> (mặc định tự ẩn đơn hết hạn cho gọn bảng) | <code>Đã check-in toàn bộ</code> | <code>Chưa check-in / Chưa đủ</code> | <code>Đang chờ chuyển khoản</code> | <code>Hết hạn</code>. Bấm nút <strong>Đang ẩn X đơn hết hạn</strong> nếu cần xem lại các đơn đã quá hạn.</li>
+        <li><strong>Cột Checkin &amp; Gọi món:</strong> Ghi rõ từng Admin đã check-in (VD: <code>Quốc Việt - Checkin 2/3</code>, <code>Ngọc Huyền - Checkin 1/3</code>) và trạng thái giao nước (<code>Quốc Việt - Đã giao 2 món</code>).</li>
       </ul>
       <figure>
-        <img src="03-dashboard-staff.png" alt="Giao diện Dashboard Staff" />
-        <figcaption>Hình 3: Dashboard dành cho Thành viên BTC (tự ẩn thông tin doanh thu/tiền)</figcaption>
+        <img src="03-dashboard-staff.png" alt="Giao diện Dashboard Staff mới" />
+        <figcaption>Hình 3: Dashboard mới dành cho Staff — mặc định ẩn đơn hết hạn và ẩn thông tin doanh thu</figcaption>
       </figure>
 
-      <h3>Tìm kiếm tức thì &amp; 4 bộ lọc trạng thái</h3>
-      <ul>
-        <li><strong>Tìm kiếm:</strong> Gõ <strong>Tên không dấu</strong> (VD: <code>nhat quang</code>), <strong>4 số cuối SĐT</strong>, hoặc <strong>Mã vé</strong> — kết quả lọc ngay lập tức khi đang gõ.</li>
-        <li><strong>4 tab lọc có số đếm:</strong> <code>Tất cả</code> | <code>Đã check-in toàn bộ</code> | <code>Chưa check-in / Chưa đủ</code> <em>(chỉ đơn đã thanh toán)</em> | <code>Chờ thanh toán / Hết hạn</code>. Bấm <strong>× Xóa bộ lọc</strong> để hiển thị lại toàn bộ.</li>
-      </ul>
+      <h3>Tìm kiếm tức thì không dấu &amp; Lọc khách chưa đến</h3>
+      <p>Gõ <strong>Tên không dấu</strong> (VD: <code>thao vy</code>), <strong>4 số cuối SĐT</strong> hoặc <strong>Mã vé</strong> — lọc tức thì mà không cần bấm Enter. Bấm tab <strong>Chưa check-in / Chưa đủ</strong> để rà soát nhanh danh sách khách đã mua vé nhưng chưa tới đủ trước giờ mở màn.</p>
       <figure>
         <img src="04-dashboard-filter.png" alt="Lọc khách chưa check-in trên Dashboard" />
-        <figcaption>Hình 4: Lọc nhanh các đơn đã thanh toán nhưng khách chưa đến / chưa đủ vé</figcaption>
+        <figcaption>Hình 4: Lọc nhanh các đơn đã thanh toán nhưng khách chưa đến / chưa đủ người</figcaption>
       </figure>
     </section>
 
-    <!-- SECTION 4: CHECK-IN -->
+    <!-- SECTION 4: NEW CHECK-IN -->
     <section class="section">
       <div class="section-header">
         <span class="step-num">4</span>
-        <h2>Soát vé &amp; Quét mã QR Check-in tại cửa</h2>
+        <h2>Soát vé Check-in tại cửa (QR Tiếng Việt &amp; Tìm nhanh 0ms)</h2>
       </div>
+      <p>Từ Dashboard bấm nút màu cam <strong>Check-in Vé</strong>. Giao diện mới tối ưu cho cả 3 thiết bị: <strong>2 cột song song</strong> trên iPad/Laptop và <strong>1 cột gọn gàng</strong> dễ bấm 1 tay trên Điện thoại, kèm bộ đếm <strong>Đã vào: X/Y vé</strong> cập nhật trực tiếp ở góc trên.</p>
+
       <ol>
-        <li>Từ Dashboard bấm nút màu cam <strong>Check-in Vé</strong>.</li>
-        <li>Bấm <strong>Request Camera Permissions</strong> → chọn <strong>Cho phép</strong> để mở camera sau quét QR trên vé khách (hoặc gõ mã vé vào ô bên dưới nếu không quét được).</li>
-        <li>Khi quét thành công, máy phát <strong>tiếng bíp + rung nhẹ</strong> (nếu vé lỗi hoặc đã check-in hết sẽ phát âm trầm cảnh báo).</li>
-        <li>Kiểm tra đúng <strong>Số khách ĐANG CÓ MẶT</strong> rồi bấm <strong>Xác nhận cho X khách vào</strong> → bấm <strong>Tiếp tục quét</strong> cho khách tiếp theo.</li>
+        <li><strong>Cách 1 — Quét mã QR bằng Camera (100% Tiếng Việt):</strong> Bấm nút cam <strong>Bật Camera quét mã QR</strong> → chọn <em>Cho phép</em> → đưa QR vé khách vào khung hình (có nút <strong>Đổi camera</strong> trước/sau và <strong>Tắt camera</strong> rõ ràng). Quét đúng sẽ kêu bíp + mở thẳng màn hình xác nhận.</li>
+        <li><strong>Cách 2 — Chọn ảnh vé từ máy / Album:</strong> Bấm <strong>Chọn ảnh vé từ máy / Album ảnh</strong> nếu khách gửi ảnh vé qua Zalo hoặc máy tính không có camera.</li>
+        <li><strong>Cách 3 — Tìm tức thì 0ms bằng Tên / SĐT / Mã vé:</strong> Gõ tên không dấu hoặc SĐT vào ô tìm kiếm — danh sách khách hiện ra <strong>ngay lập tức không cần đợi mạng</strong>. Hệ thống <em>không tự chọn</em> để tránh nhầm khách trùng tên; hãy đối chiếu đúng <strong>Họ tên + SĐT + Mã vé</strong> rồi chạm vào dòng tương ứng!</li>
       </ol>
+      <figure>
+        <img src="05-checkin.png" alt="Màn hình Kiểm soát vé Check-in giao diện mới" />
+        <figcaption>Hình 5: Trang Check-in mới — Trái là bộ quét QR 100% Tiếng Việt, Phải là tìm kiếm 0ms &amp; danh sách chọn khách</figcaption>
+      </figure>
+
+      <h3>Xác nhận số khách ĐANG CÓ MẶT bằng nút - / +</h3>
       <div class="callout callout-warn">
-        <strong>Lưu ý quan trọng khi khách đi theo nhóm (2–10 vé):</strong> Nếu nhóm mua 3 vé nhưng hiện tại mới có 2 người đứng trước cổng, hãy chỉnh ô số lượng thành <strong>2</strong> trước khi xác nhận. Khi người thứ 3 đến sau, quét lại đúng mã QR đó để check-in 1 vé còn lại!
+        <strong>Rất quan trọng với nhóm đi chung (2–10 vé):</strong> Kiểm tra kỹ <strong>Tên + SĐT + Lịch sử check-in trước đó</strong>, rồi dùng 2 nút <strong>- / +</strong> để chọn đúng số người <em>đang đứng tại cửa</em> (VD: nhóm 3 vé, đã vào 1, nay thêm 1 người tới thì chọn <strong>1</strong>) rồi bấm <strong>Xác nhận cho X khách vào</strong>. Người đến sau vẫn dùng đúng mã QR đó để check-in nốt chỗ còn lại!
       </div>
       <figure>
-        <img src="05-checkin.png" alt="Màn hình kiểm soát vé QR Check-in" />
-        <figcaption>Hình 5: Màn hình Kiểm soát vé — hỗ trợ cả quét Camera QR lẫn nhập mã thủ công</figcaption>
+        <img src="06-checkin-confirm.png" alt="Màn hình xác nhận Check-in mới" />
+        <figcaption>Hình 6: Màn hình xác nhận hiển thị rõ SĐT, lịch sử check-in trước đó và nút - / + to dễ bấm trên điện thoại</figcaption>
       </figure>
     </section>
 
@@ -563,21 +598,20 @@
     <section class="section">
       <div class="section-header">
         <span class="step-num">5</span>
-        <h2>Vận hành Quầy Bar / Bếp &amp; Xem Lịch sử đã giao</h2>
+        <h2>Vận hành Quầy Bar / Bếp (Giao món, Hủy đơn &amp; Hoàn tác)</h2>
       </div>
       <ul>
-        <li>Từ Dashboard bấm nút <strong>Quầy nước / Bếp</strong>. Trang tự đồng bộ mỗi 3 giây.</li>
-        <li>Giữ nút <strong>🔊 Chuông báo: Bật</strong> để nghe chuông báo ngay mỗi khi khách tại bàn đặt đơn mới.</li>
-        <li>Mỗi phiếu đơn ghi rõ <strong>Số bàn</strong>, <strong>Tên khách</strong>, <strong>Mã vé</strong>, <strong>Món nước &amp; Ghi chú</strong> (ít đá, ít ngọt...).</li>
-        <li>Giao nước ra bàn xong bấm nút <strong>Đã giao xong</strong> — hệ thống tự gắn tên bạn và chuyển phiếu sang tab <strong>Lịch sử đã giao</strong>.</li>
+        <li>Từ Dashboard bấm <strong>Quầy nước / Bếp</strong> (tự đồng bộ mỗi 3 giây). Giữ nút <strong>🔊 Chuông báo: Bật</strong> để nghe chuông báo ngay mỗi khi có đơn nước mới từ bàn.</li>
+        <li><strong>Tab Đang chờ làm:</strong> Bưng nước ra đúng bàn xong bấm <strong>Đã giao xong</strong>. Nếu khách gọi nhầm món nhờ hủy để đặt lại, bấm nút đỏ <strong>Hủy</strong> — hệ thống sẽ hủy phiếu và <strong>tự hoàn trả lại suất ly</strong> vào mã vé cho khách.</li>
+        <li><strong>Tab Lịch sử đã giao:</strong> Lưu đầy đủ Bàn, Khách, Món, Người giao và Giờ giao. Nếu lỡ tay bấm nhầm <em>Đã giao xong</em>, bấm ngay nút <strong>Hoàn tác về chờ làm</strong> để đưa đơn quay lại danh sách chờ!</li>
       </ul>
       <figure>
-        <img src="06-kitchen-pending.png" alt="Màn hình Quầy Bar tab Đang chờ làm" />
-        <figcaption>Hình 6: Tab Đang chờ làm với nút Bật/Tắt chuông báo đơn nước mới</figcaption>
+        <img src="07-kitchen-pending.png" alt="Màn hình Quầy Bar tab Đang chờ làm mới" />
+        <figcaption>Hình 7: Tab Đang chờ làm với nút Chuông báo, nút Đã giao xong và nút Hủy đơn (hoàn ly cho khách)</figcaption>
       </figure>
       <figure>
-        <img src="07-kitchen-history.png" alt="Màn hình Quầy Bar tab Lịch sử đã giao" />
-        <figcaption>Hình 7: Tab Lịch sử đã giao ghi rõ Bàn, Khách, Món, Tên Admin giao và giờ giao</figcaption>
+        <img src="08-kitchen-history.png" alt="Màn hình Quầy Bar tab Lịch sử đã giao mới" />
+        <figcaption>Hình 8: Tab Lịch sử đã giao kèm nút Hoàn tác về chờ làm phòng khi bấm nhầm</figcaption>
       </figure>
     </section>
 
@@ -587,17 +621,35 @@
         <span class="step-num">6</span>
         <h2>Theo dõi Thống kê đồ uống (Đã giao n/m)</h2>
       </div>
-      <p>Từ Dashboard bấm nút màu tím <strong>Thống kê món</strong> để xem tổng số ly khách gọi, tổng số ly đã giao xong và chi tiết tiến độ <strong>Đã giao n/m</strong> của từng loại nước. Các món đang còn chờ giao sẽ tự động đẩy lên đầu danh sách để quầy Bar ưu tiên pha chế.</p>
+      <p>Từ Dashboard bấm nút màu tím <strong>Thống kê món</strong> để xem tổng số ly đã gọi, số ly đã giao và tiến độ <strong>Đã giao n/m</strong> của từng loại nước. Món còn ly chờ giao sẽ tự động đẩy lên trên cùng để quầy Bar gom pha chế nhanh.</p>
       <figure>
-        <img src="08-food-stats.png" alt="Màn hình Thống kê đồ uống" />
-        <figcaption>Hình 8: Thống kê chi tiết tiến độ giao từng món nước (Đã giao n/m)</figcaption>
+        <img src="09-food-stats.png" alt="Màn hình Thống kê đồ uống" />
+        <figcaption>Hình 9: Thống kê tiến độ giao từng món nước (Đã giao n/m)</figcaption>
       </figure>
     </section>
 
-    <!-- SECTION 7: TROUBLESHOOTING -->
+    <!-- SECTION 7: ASSISTING GUESTS AT TABLES -->
     <section class="section">
       <div class="section-header">
         <span class="step-num">7</span>
+        <h2>Hỗ trợ khách gọi nước qua mã QR đặt trên bàn (/menu)</h2>
+      </div>
+      <p>Mỗi bàn tại Nhà hàng Hoa viên Đệ Nhất có phiếu QR riêng (tự động điền sẵn số bàn). Khi khách cần hướng dẫn, Staff chỉ khách 3 bước:</p>
+      <ol>
+        <li>Quét mã QR đặt trên bàn → mở trang <strong>Menu Đồ Uống</strong>.</li>
+        <li>Bấm nút màu cam <strong>Chọn ảnh vé từ Album ảnh</strong> → chọn ảnh vé điện tử đã lưu trong máy (hoặc bấm <em>Quét mã QR trực tiếp bằng Camera</em> / nhập mã <code>DLTT...</code>).</li>
+        <li>Chọn đúng số ly nước tương ứng với số vé đã check-in rồi bấm <strong>Xác nhận gọi nước</strong>. Nếu bạn ngồi chung bàn có mã vé khác, bấm <strong>Gọi thêm cho mã vé khác</strong> (số bàn được giữ nguyên không phải gõ lại).</li>
+      </ol>
+      <figure class="mobile-fig">
+        <img src="10-menu-guest.png" alt="Giao diện gọi nước 100% tiếng Việt cho khách" />
+        <figcaption>Hình 10: Giao diện gọi nước 100% Tiếng Việt — khách bấm Chọn ảnh vé từ Album ảnh rất dễ dùng</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 8: TROUBLESHOOTING -->
+    <section class="section">
+      <div class="section-header">
+        <span class="step-num">8</span>
         <h2>Xử lý nhanh các tình huống thường gặp</h2>
       </div>
       <table>
@@ -609,28 +661,36 @@
         </thead>
         <tbody>
           <tr>
-            <td><strong>Khách quên/mất email vé hoặc gõ nhầm email</strong></td>
-            <td>Tìm tên/SĐT khách trên Dashboard. Nếu đã <em>Đã thanh toán</em>, nhập mã vé thủ công để check-in ngay; sau đó báo <strong>Nhật Quang / Quỳnh Anh</strong> bấm <em>Gửi lại vé</em> cho khách.</td>
+            <td><strong>Khách quên ảnh vé / không nhớ mã DLTT</strong></td>
+            <td>Tại ngay trang <strong>Check-in Vé</strong>, gõ <strong>Tên không dấu</strong> hoặc <strong>4 số cuối SĐT</strong> → đối chiếu đúng Tên &amp; SĐT trong danh sách hiện tức thì rồi chạm chọn check-in ngay!</td>
           </tr>
           <tr>
-            <td><strong>Khách báo đã chuyển khoản nhưng đơn vẫn "Chờ thanh toán"</strong></td>
-            <td>Báo ngay <strong>Nhật Quang / Quỳnh Anh (Super Admin)</strong> đối chiếu sao kê và duyệt tay.</td>
+            <td><strong>Khách chưa nhận email vé / nhập sai email</strong></td>
+            <td>Check-in bằng Tên/SĐT cho khách vào trước, rồi báo <strong>Nhật Quang / Quỳnh Anh</strong> bấm <em>Gửi lại vé</em> trên Dashboard để sửa email.</td>
           </tr>
           <tr>
-            <td><strong>Không mở được camera quét QR trên điện thoại</strong></td>
-            <td>Mở link bằng trình duyệt gốc <strong>Safari / Chrome</strong> (không mở trong cửa sổ Zalo/Messenger), đảm bảo địa chỉ có <code>https://</code>, hoặc dùng ô nhập mã vé thủ công.</td>
+            <td><strong>Khách đã chuyển khoản nhưng đơn vẫn "Chờ thanh toán" / "Hết hạn"</strong></td>
+            <td>Báo <strong>Nhật Quang / Quỳnh Anh (Super Admin)</strong> kiểm tra sao kê ngân hàng và bấm <em>Xác nhận tiền</em> (duyệt tay được cả đơn vừa quá hạn 10 phút).</td>
           </tr>
           <tr>
-            <td><strong>Khách gọi nước trên /menu báo chưa check-in</strong></td>
-            <td>Khách phải được check-in tại cửa trước mới mở quyền chọn số ly tương ứng với số người đã đến.</td>
+            <td><strong>Lỡ bấm nhầm "Đã giao xong" ở Quầy Bar</strong></td>
+            <td>Sang tab <strong>Lịch sử đã giao</strong> → bấm <strong>Hoàn tác về chờ làm</strong> trên thẻ đơn đó.</td>
           </tr>
           <tr>
-            <td><strong>Quầy Bar không kêu chuông khi có đơn mới</strong></td>
-            <td>Chạm tắt rồi bật lại nút <strong>Chuông báo: Bật</strong> và kiểm tra điện thoại không bật chế độ im lặng.</td>
+            <td><strong>Khách gọi nhầm nước xin đổi món khác</strong></td>
+            <td>Ở tab <strong>Đang chờ làm</strong> tại Quầy Bar → bấm nút <strong>Hủy</strong> để hoàn lại suất ly cho khách tự chọn món mới.</td>
           </tr>
           <tr>
-            <td><strong>Quên mật khẩu cá nhân</strong></td>
-            <td>Nhắn <strong>Nhật Quang</strong> hoặc <strong>Quỳnh Anh</strong> vào mục <em>Tài khoản</em> để đặt lại mật khẩu mới.</td>
+            <td><strong>Không mở được Camera trên điện thoại</strong></td>
+            <td>Mở link bằng <strong>Safari / Chrome</strong> (không mở bên trong Zalo/Messenger), hoặc dùng nút <strong>Chọn ảnh vé từ máy / Album</strong>, hoặc gõ Tên/SĐT tìm 0ms.</td>
+          </tr>
+          <tr>
+            <td><strong>Quầy Bar không nghe chuông đơn mới</strong></td>
+            <td>Chạm tắt rồi bật lại nút <strong>Chuông báo: Bật</strong> và kiểm tra máy không bị gạt Im lặng.</td>
+          </tr>
+          <tr>
+            <td><strong>Khách gọi nước báo chưa check-in</strong></td>
+            <td>Khách bắt buộc check-in tại cửa trước mới mở suất ly tương ứng số người đã vào. Check-in trước rồi hướng dẫn khách bấm chọn lại mã vé.</td>
           </tr>
         </tbody>
       </table>
