@@ -33,11 +33,13 @@ export async function GET(req: Request) {
   try {
     const trimmed = rawQuery.trim();
     const extractedCode = extractOrderCode(trimmed);
+    const isExactCodeQuery = Boolean(rawCode) || (Boolean(extractedCode) && trimmed.toUpperCase() === extractedCode);
 
-    // 1. Nếu có dạng mã vé DLTTxxxxxx -> tra chính xác theo orderCode trước
-    if (extractedCode) {
+    // 1. Quét QR (?code=) hoặc nhập đúng trọn vẹn mã vé duy nhất DLTTxxxxxx -> mở thẳng xác nhận check-in
+    if (isExactCodeQuery) {
+      const targetCode = extractedCode || trimmed.toUpperCase();
       const order = await prisma.order.findUnique({
-        where: { orderCode: extractedCode },
+        where: { orderCode: targetCode },
         include: {
           checkinLogs: {
             orderBy: { createdAt: "asc" },
@@ -56,6 +58,7 @@ export async function GET(req: Request) {
         orderCode: order.orderCode,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
+        customerEmail: order.customerEmail,
         ticketQuantity: order.ticketQuantity,
         checkedInCount: order.checkedInCount,
         status: order.status,
@@ -64,36 +67,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ mode: "single", order: payload, ...payload });
     }
 
-    // 2. Nếu chỉ truyền ?code= mà không khớp mẫu DLTTxxxxxx -> tìm trực tiếp orderCode viết hoa
-    if (rawCode && !searchParams.get("q")) {
-      const order = await prisma.order.findUnique({
-        where: { orderCode: trimmed.toUpperCase() },
-        include: {
-          checkinLogs: {
-            orderBy: { createdAt: "asc" },
-          },
-        },
-      });
-      if (!order) return NextResponse.json({ message: "Không tìm thấy vé" }, { status: 404 });
-      if (order.status === "PENDING" || order.status === "EXPIRED" || order.status === "CANCELLED") {
-        return NextResponse.json(
-          { message: `Vé chưa thanh toán hoặc đã huỷ (${order.status})` },
-          { status: 400 }
-        );
-      }
-      const payload = {
-        orderCode: order.orderCode,
-        customerName: order.customerName,
-        customerPhone: order.customerPhone,
-        ticketQuantity: order.ticketQuantity,
-        checkedInCount: order.checkedInCount,
-        status: order.status,
-        checkinLogs: order.checkinLogs,
-      };
-      return NextResponse.json({ mode: "single", order: payload, ...payload });
-    }
-
-    // 3. Tìm kiếm linh hoạt theo Tên (không dấu), SĐT hoặc 1 phần mã vé trong các đơn đã thanh toán
+    // 2. Tìm kiếm theo Tên (không dấu), SĐT hoặc 1 phần mã vé -> LUÔN trả về danh sách để Staff tự chọn
     const normalizedQuery = normalizeText(trimmed);
     const digitsQuery = trimmed.replace(/\D/g, "");
 
@@ -112,32 +86,22 @@ export async function GET(req: Request) {
         const nameMatch = normalizeText(order.customerName).includes(normalizedQuery);
         const codeMatch = order.orderCode.toLowerCase().includes(normalizedQuery);
         const phoneClean = order.customerPhone.replace(/\D/g, "");
-        const phoneMatch = digitsQuery.length >= 3 && phoneClean.includes(digitsQuery);
+        const phoneMatch = digitsQuery.length >= 2 && phoneClean.includes(digitsQuery);
         return nameMatch || codeMatch || phoneMatch;
       })
-      .slice(0, 15)
+      .slice(0, 25)
       .map((order) => ({
         orderCode: order.orderCode,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
+        customerEmail: order.customerEmail,
         ticketQuantity: order.ticketQuantity,
         checkedInCount: order.checkedInCount,
         status: order.status,
         checkinLogs: order.checkinLogs,
       }));
 
-    if (matches.length === 0) {
-      return NextResponse.json(
-        { message: "Không tìm thấy vé đã thanh toán khớp với mã vé, tên hoặc SĐT này" },
-        { status: 404 }
-      );
-    }
-
-    if (matches.length === 1) {
-      return NextResponse.json({ mode: "single", order: matches[0], ...matches[0] });
-    }
-
-    return NextResponse.json({ mode: "multiple", matches });
+    return NextResponse.json({ mode: "list", matches });
   } catch {
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });
   }

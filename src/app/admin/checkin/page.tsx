@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import axios from "axios";
-import { Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2, Minus, Plus, Phone } from "lucide-react";
+import { Search, CheckCircle2, AlertCircle, ArrowLeft, Users, Loader2, Minus, Plus, Phone, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Html5QrcodeScanner } from "html5-qrcode";
@@ -24,6 +24,7 @@ export default function CheckinPage() {
   const [error, setError] = useState("");
   const [orderInfo, setOrderInfo] = useState<any>(null);
   const [searchMatches, setSearchMatches] = useState<any[]>([]);
+  const [hasSearchedList, setHasSearchedList] = useState(false);
   const [checkinCount, setCheckinCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
@@ -53,9 +54,15 @@ export default function CheckinPage() {
   };
 
   const selectOrderForCheckin = (order: any) => {
+    if (scannerRef.current && scannerRef.current.getState() !== 3) {
+      try {
+        scannerRef.current.pause(true);
+      } catch {}
+    }
     setOrderInfo(order);
     setOrderCode(order.orderCode);
     setSearchMatches([]);
+    setHasSearchedList(false);
     setError("");
     const available = order.ticketQuantity - order.checkedInCount;
     setCheckinCount(Math.max(1, available));
@@ -66,40 +73,82 @@ export default function CheckinPage() {
     }
   };
 
-  const handleCheckTicket = async (e?: React.FormEvent, scannedCode?: string) => {
+  const handleCheckTicket = async (
+    e?: React.FormEvent,
+    scannedCode?: string,
+    isLiveTyping = false
+  ) => {
     if (e) e.preventDefault();
     const rawInput = (scannedCode || orderCode).trim();
-    if (!rawInput) return;
+    if (!rawInput) {
+      setSearchMatches([]);
+      setHasSearchedList(false);
+      return;
+    }
 
     setLoading(true);
     setError("");
-    setOrderInfo(null);
-    setSearchMatches([]);
-    setSuccessMsg("");
+    if (!isLiveTyping) {
+      setOrderInfo(null);
+      setSuccessMsg("");
+    }
 
     try {
       const paramKey = scannedCode ? "code" : "q";
       const res = await axios.get(
         `/api/admin/checkin?${paramKey}=${encodeURIComponent(rawInput)}&t=${Date.now()}`
       );
-      if (res.data.mode === "multiple" && Array.isArray(res.data.matches)) {
+      if (res.data.mode === "list" && Array.isArray(res.data.matches)) {
         setSearchMatches(res.data.matches);
-        playSuccessBeep();
+        setHasSearchedList(true);
+        if (!isLiveTyping && res.data.matches.length === 0) {
+          playErrorBeep();
+        }
       } else {
         const order = res.data.order || res.data;
-        selectOrderForCheckin(order);
+        if (isLiveTyping) {
+          // Khi đang gõ chưa bấm tìm, ngay cả nếu gõ đủ mã vé vẫn hiện danh sách để tránh nhảy bất ngờ
+          setSearchMatches([order]);
+          setHasSearchedList(true);
+        } else {
+          selectOrderForCheckin(order);
+        }
       }
     } catch (err: any) {
       if (err.response?.status === 401) {
         window.location.href = "/admin";
         return;
       }
-      playErrorBeep();
-      setError(err.response?.data?.message || "Lỗi không xác định");
+      if (!isLiveTyping) {
+        playErrorBeep();
+        setError(err.response?.data?.message || "Lỗi không xác định");
+      } else {
+        setSearchMatches([]);
+        setHasSearchedList(true);
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  // Tự động lọc danh sách realtime khi Staff gõ tên / SĐT (debounce 250ms)
+  useEffect(() => {
+    if (orderInfo || successMsg) return;
+    const trimmed = orderCode.trim();
+    if (trimmed.length < 2) {
+      setSearchMatches([]);
+      setHasSearchedList(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      if (handleCheckTicketRef.current) {
+        handleCheckTicketRef.current(undefined, undefined, true);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [orderCode, orderInfo, successMsg]);
 
   handleCheckTicketRef.current = handleCheckTicket;
 
@@ -164,6 +213,7 @@ export default function CheckinPage() {
     setSuccessMsg("");
     setOrderInfo(null);
     setSearchMatches([]);
+    setHasSearchedList(false);
     setOrderCode("");
     setError("");
     if (scannerRef.current) {
@@ -220,11 +270,26 @@ export default function CheckinPage() {
                   <input
                     type="text"
                     required
-                    className="w-full px-4 py-3 pr-14 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 tracking-wide"
+                    className="w-full px-4 py-3 pr-24 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 tracking-wide"
                     placeholder="VD: DLTT..., Nguyễn Văn A, 0931..."
                     value={orderCode}
                     onChange={(e) => setOrderCode(e.target.value)}
                   />
+                  {orderCode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrderCode("");
+                        setSearchMatches([]);
+                        setHasSearchedList(false);
+                        setError("");
+                      }}
+                      className="absolute right-12 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-warm-brown hover:bg-warm-sand/50 transition-colors"
+                      aria-label="Xóa ô tìm kiếm"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
                   <button
                     type="submit"
                     disabled={loading}
@@ -240,7 +305,7 @@ export default function CheckinPage() {
             {searchMatches.length > 0 && (
               <div className="mt-5 space-y-2.5 animate-in fade-in">
                 <p className="text-xs font-semibold uppercase tracking-wider text-warm-brown">
-                  Tìm thấy {searchMatches.length} vé — chạm để chọn check-in:
+                  Tìm thấy {searchMatches.length} vé — kiểm tra tên &amp; SĐT rồi chạm để chọn:
                 </p>
                 <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                   {searchMatches.map((item) => {
@@ -257,7 +322,7 @@ export default function CheckinPage() {
                           <div className="flex items-center gap-2 text-xs text-warm-brown mt-0.5 flex-wrap">
                             <span className="font-mono font-semibold text-warm-orange">{item.orderCode}</span>
                             {item.customerPhone && (
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1 font-medium text-warm-dark/80">
                                 <Phone size={11} /> {item.customerPhone}
                               </span>
                             )}
@@ -278,14 +343,28 @@ export default function CheckinPage() {
                 </div>
               </div>
             )}
+
+            {hasSearchedList && searchMatches.length === 0 && !loading && !error && (
+              <div className="mt-4 p-3.5 rounded-xl bg-warm-cream/60 border border-warm-sand text-center text-sm text-warm-brown">
+                Không tìm thấy vé đã thanh toán nào khớp với{" "}
+                <strong className="text-warm-dark">&quot;{orderCode.trim()}&quot;</strong>.
+              </div>
+            )}
           </div>
 
           {orderInfo && (
             <div className="space-y-6 animate-in slide-in-from-bottom-4 mt-6">
               <div className="text-center pb-6 border-b border-warm-sand">
                 <p className="text-sm text-warm-brown uppercase tracking-wider mb-2">Thông tin vé</p>
-                <h3 className="text-3xl font-bold text-warm-dark mb-1">{orderInfo.customerName}</h3>
-                <p className="text-warm-orange font-mono font-medium">{orderInfo.orderCode}</p>
+                <h3 className="text-3xl font-bold text-warm-dark mb-1.5">{orderInfo.customerName}</h3>
+                <div className="flex items-center justify-center gap-3 flex-wrap text-sm">
+                  <span className="text-warm-orange font-mono font-semibold">{orderInfo.orderCode}</span>
+                  {orderInfo.customerPhone && (
+                    <span className="inline-flex items-center gap-1 text-warm-brown font-medium">
+                      <Phone size={13} /> {orderInfo.customerPhone}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4 text-center">
