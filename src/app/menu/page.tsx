@@ -7,87 +7,34 @@ import { Coffee, Plus, Minus, CheckCircle2, ArrowRight, Ticket, Loader2, Home } 
 import { toast } from "sonner";
 import VietnameseQrScanner from "@/components/VietnameseQrScanner";
 
-// Đầy đủ menu quán NOW Coffee & Tea
+// Menu đồ uống áp dụng tại Nhà hàng Hoa Viên Đệ Nhất
+// (Chưa hiển thị bia trong thời gian chờ Bộ Công Thương duyệt website;
+//  sau khi duyệt xong có thể bổ sung: Bia Heineken Xanh (lon), Bia Heineken Bạc (lon), Bia Tiger (lon))
 const MENU_ITEMS = [
-  // Milk Tea
-  { id: 1, name: "Now ca cao trà sữa cacao", category: "Milk Tea" },
-  { id: 2, name: "Now ô long trà sữa", category: "Milk Tea" },
-  { id: 3, name: "Now socola trà sữa socola", category: "Milk Tea" },
-  { id: 4, name: "Now matcha trà sữa matcha", category: "Milk Tea" },
-  { id: 5, name: "Trà sữa kem trứng cháy", category: "Milk Tea" },
-  { id: 6, name: "Sữa tươi trân châu đường đen", category: "Milk Tea" },
-  { id: 7, name: "Sữa tươi cacao đường đen", category: "Milk Tea" },
-  { id: 8, name: "Sữa tươi Now đường cháy", category: "Milk Tea" },
-  { id: 9, name: "Sữa chua trân châu đường đen", category: "Milk Tea" },
+  // Cà phê
+  { id: 1, name: "Cà phê đen nóng", category: "Cà phê" },
+  { id: 2, name: "Cà phê đen đá", category: "Cà phê" },
+  { id: 3, name: "Cà phê sữa nóng", category: "Cà phê" },
+  { id: 4, name: "Cà phê sữa đá", category: "Cà phê" },
 
-  // Macchiato Tea
-  { id: 10, name: "Hồng trà Macchiato", category: "Macchiato Tea" },
-  { id: 11, name: "Lục trà Macchiato", category: "Macchiato Tea" },
-  { id: 12, name: "Ô long Macchiato", category: "Macchiato Tea" },
-  { id: 13, name: "Matcha Macchiato", category: "Macchiato Tea" },
+  // Trà & Sữa
+  { id: 5, name: "Trà Lipton", category: "Trà & Sữa" },
+  { id: 6, name: "Trà bông cúc", category: "Trà & Sữa" },
+  { id: 7, name: "Trà Ô long", category: "Trà & Sữa" },
+  { id: 8, name: "Sữa tươi", category: "Trà & Sữa" },
 
-  // Classic Coffee
-  { id: 14, name: "Cà phê đá", category: "Classic Coffee" },
-  { id: 15, name: "Cà phê sữa đá / nóng", category: "Classic Coffee" },
-  { id: 16, name: "Cà phê đường đen", category: "Classic Coffee" },
-  { id: 17, name: "Bạc xỉu đá", category: "Classic Coffee" },
-  { id: 18, name: "Cà phê kem", category: "Classic Coffee" },
-  { id: 19, name: "Cà phê muối", category: "Classic Coffee" },
-  { id: 20, name: "Cà phê kem trứng", category: "Classic Coffee" },
+  // Nước ép trái cây
+  { id: 9, name: "Nước ép ổi", category: "Nước ép trái cây" },
+  { id: 10, name: "Nước ép thơm", category: "Nước ép trái cây" },
+  { id: 11, name: "Nước ép dưa hấu", category: "Nước ép trái cây" },
+  { id: 12, name: "Nước ép cà chua", category: "Nước ép trái cây" },
+  { id: 13, name: "Nước ép cà rốt", category: "Nước ép trái cây" },
 
-  // Hot Coffee
-  { id: 21, name: "Espresso", category: "Hot Coffee" },
-  { id: 22, name: "Cappuccino", category: "Hot Coffee" },
-  { id: 23, name: "Latte", category: "Hot Coffee" },
-  { id: 24, name: "Americano", category: "Hot Coffee" },
-  { id: 25, name: "Matcha Latte", category: "Hot Coffee" },
-  { id: 26, name: "Taro Latte", category: "Hot Coffee" },
-  { id: 27, name: "Cacao Latte", category: "Hot Coffee" },
-
-  // Fruit Tea
-  { id: 28, name: "Trà đào", category: "Fruit Tea" },
-  { id: 29, name: "Trà ổi hồng pha lê", category: "Fruit Tea" },
-  { id: 30, name: "Trà trái cây", category: "Fruit Tea" },
-  { id: 31, name: "Trà dâu", category: "Fruit Tea" },
-  { id: 32, name: "Lục trà vải bạc hà", category: "Fruit Tea" },
-  { id: 33, name: "Trà ô long vải", category: "Fruit Tea" },
-  { id: 34, name: "Trà ô long sen", category: "Fruit Tea" },
-  { id: 35, name: "Trà ô long đác rim", category: "Fruit Tea" },
-  { id: 36, name: "Trà mãng cầu", category: "Fruit Tea" },
-  { id: 37, name: "Yakult thanh xuân", category: "Fruit Tea" },
-  { id: 38, name: "Yakult tiên nữ", category: "Fruit Tea" },
-
-  // Freeze
-  { id: 39, name: "Cacao sữa đá", category: "Freeze" },
-  { id: 40, name: "Matcha Freeze", category: "Freeze" },
-  { id: 41, name: "Mocha Freeze", category: "Freeze" },
-  { id: 42, name: "Cookie Mint Freeze", category: "Freeze" },
-  { id: 43, name: "Blueberry Cookie Freeze", category: "Freeze" },
-  { id: 44, name: "Đá xay (dâu, việt quất...)", category: "Freeze" },
-  { id: 45, name: "Cacao đá xay", category: "Freeze" },
-  { id: 46, name: "Taro Freeze", category: "Freeze" },
-
-  // Soda
-  { id: 47, name: "Ruby Soda", category: "Soda" },
-  { id: 48, name: "Leo Soda", category: "Soda" },
-  { id: 49, name: "Lemon Soda", category: "Soda" },
-  { id: 50, name: "Diamond Soda", category: "Soda" },
-  { id: 51, name: "Emerald Soda", category: "Soda" },
-  { id: 52, name: "Blueberry Soda", category: "Soda" },
-
-  // Others
-  { id: 53, name: "Chanh đá viên", category: "Others" },
-  { id: 54, name: "Lipton", category: "Others" },
-  { id: 55, name: "Trà gừng mật ong", category: "Others" },
-  { id: 56, name: "Dừa trái", category: "Others" },
-  { id: 57, name: "Chanh muối", category: "Others" },
-  { id: 58, name: "Đá me", category: "Others" },
-  { id: 59, name: "Nước ép (cam, táo, thơm, dưa hấu, cà rốt)", category: "Others" },
-  { id: 60, name: "Yaourt (đá, đác rim, trái cây)", category: "Others" },
-  { id: 61, name: "Sinh tố dâu / bơ", category: "Others" },
-  { id: 62, name: "Sinh tố hỗn hợp", category: "Others" },
-  { id: 63, name: "Sinh tố dừa", category: "Others" },
-  { id: 64, name: "Sinh tố mãng cầu", category: "Others" },
+  // Nước giải khát & Nước suối
+  { id: 14, name: "Pepsi (lon)", category: "Nước giải khát & Nước suối" },
+  { id: 15, name: "Soda Water (lon)", category: "Nước giải khát & Nước suối" },
+  { id: 16, name: "Red Bull (lon)", category: "Nước giải khát & Nước suối" },
+  { id: 17, name: "Nước suối 500ml", category: "Nước giải khát & Nước suối" },
 ];
 
 export default function MenuPage() {
@@ -151,7 +98,7 @@ export default function MenuPage() {
     if (!ticketInfo) return;
 
     if (delta > 0 && currentTotalQty >= ticketInfo.availableFree) {
-      toast.error(`Bạn chỉ được chọn tối đa ${ticketInfo.availableFree} ly nước theo vé của mình.`);
+      toast.error(`Bạn chỉ được chọn tối đa ${ticketInfo.availableFree} phần nước theo vé của mình.`);
       return;
     }
 
@@ -303,7 +250,7 @@ export default function MenuPage() {
                 <p className="font-bold text-warm-dark mt-1">Xin chào, {ticketInfo.customerName}</p>
                 {ticketInfo.availableFree > 0 ? (
                   <p className="text-sm text-green-600 mt-2 font-medium flex items-center gap-1">
-                    <CheckCircle2 size={14} /> Bạn được chọn <strong className="text-lg">{ticketInfo.availableFree}</strong> ly nước
+                    <CheckCircle2 size={14} /> Bạn được chọn <strong className="text-lg">{ticketInfo.availableFree}</strong> phần nước
                   </p>
                 ) : ticketInfo.ticketQuantity > ticketInfo.checkedInCount ? (
                   <p className="text-sm text-red-500 mt-2 font-medium">
@@ -352,7 +299,7 @@ export default function MenuPage() {
 
             <div className="space-y-6">
               <div className="text-center">
-                <h3 className="font-playfair font-bold text-warm-dark text-3xl">Menu Nhà hàng hoa viên Đệ Nhất</h3>
+                <h3 className="font-playfair font-bold text-warm-dark text-3xl">Menu Nhà hàng Hoa Viên Đệ Nhất</h3>
                 <p className="text-sm text-warm-brown italic mt-1">* Vui lòng chọn nước tương ứng với số lượng vé</p>
               </div>
               
@@ -388,7 +335,7 @@ export default function MenuPage() {
                       {getQuantity(item.id) > 0 && (
                         <input
                           type="text"
-                          placeholder="Ghi chú (ít đá, ít ngọt...)"
+                          placeholder="Ghi chú (ít đá, không đường, nóng/lạnh...)"
                           value={getNote(item.id)}
                           onChange={(e) => handleNote(item.id, e.target.value)}
                           className="w-full px-3 py-2 text-sm bg-warm-cream/30 border border-warm-sand rounded-lg focus:outline-none focus:border-warm-orange text-warm-dark"
@@ -411,7 +358,7 @@ export default function MenuPage() {
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-warm-sand p-4 shadow-[0_-20px_40px_rgba(0,0,0,0.08)] z-20 animate-in slide-in-from-bottom-full">
           <div className="max-w-xl mx-auto flex items-center justify-between gap-4">
             <div className="flex-1">
-              <p className="text-sm text-warm-dark font-medium">Đã chọn: <strong className="text-warm-orange text-lg">{currentTotalQty} / {ticketInfo.availableFree}</strong> ly</p>
+              <p className="text-sm text-warm-dark font-medium">Đã chọn: <strong className="text-warm-orange text-lg">{currentTotalQty} / {ticketInfo.availableFree}</strong> phần</p>
             </div>
             <button 
               onClick={handleSubmit} 
