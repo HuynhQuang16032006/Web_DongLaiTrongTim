@@ -28,3 +28,5 @@ export const LEGAL_INFO = {
   statementPublishDays: 7,
   facebookUrl: "https://www.facebook.com/bannhacdong",
 };
+
+export const TICKET_DRAFT_STORAGE_KEY = "dltt_ticket_form_draft";

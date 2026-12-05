@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Printer, ShieldCheck, FileText, CreditCard, HeartHandshake } from "lucide-react";
-import { LEGAL_INFO } from "@/lib/legal-config";
+import { LEGAL_INFO, TICKET_DRAFT_STORAGE_KEY } from "@/lib/legal-config";
 
 interface PolicyLayoutProps {
   title: string;
@@ -19,16 +20,30 @@ const POLICY_LINKS = [
 ] as const;
 
 export default function PolicyLayout({ title, subtitle, activePath, children }: PolicyLayoutProps) {
+  const [hasBookingDraft, setHasBookingDraft] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(TICKET_DRAFT_STORAGE_KEY);
+      if (raw) {
+        setHasBookingDraft(true);
+      }
+    } catch {}
+  }, []);
+
   return (
     <div className="min-h-screen bg-warm-cream text-warm-dark pb-20">
       {/* Top Bar */}
       <header className="bg-warm-dark text-white py-5 px-4 border-b border-white/10">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           <Link
-            href="/"
+            href={hasBookingDraft ? "/#ticket-section" : "/"}
             className="inline-flex items-center gap-2 text-sm text-warm-cream/90 hover:text-white transition-colors font-medium"
           >
-            <ArrowLeft size={18} /> Quay lại trang chủ {LEGAL_INFO.eventName}
+            <ArrowLeft size={18} />{" "}
+            {hasBookingDraft
+              ? "Quay lại đặt vé (thông tin vẫn được giữ)"
+              : `Quay lại trang chủ ${LEGAL_INFO.eventName}`}
           </Link>
 
           <button

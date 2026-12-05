@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ticket, Heart, Loader2 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
+import PolicyQuickModal from "./PolicyQuickModal";
+import { PolicyModalKey } from "./PolicyContent";
+import { TICKET_DRAFT_STORAGE_KEY } from "@/lib/legal-config";
 
 const DONATION_PRESETS = [
   { label: "+20k", amount: 20000 },
@@ -26,6 +28,74 @@ export default function TicketForm() {
   const [phoneError, setPhoneError] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const [activePolicyModal, setActivePolicyModal] = useState<PolicyModalKey | null>(null);
+
+  // Tự động khôi phục dữ liệu nháp khi khách quay lại từ trang chính sách / nút Back
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(TICKET_DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setFormData({
+          name: typeof parsed.name === "string" ? parsed.name : "",
+          phone: typeof parsed.phone === "string" ? parsed.phone : "",
+          email: typeof parsed.email === "string" ? parsed.email : "",
+          quantity:
+            typeof parsed.quantity === "number" && parsed.quantity >= 1 && parsed.quantity <= 10
+              ? Math.floor(parsed.quantity)
+              : 1,
+          donation:
+            typeof parsed.donation === "number" && parsed.donation >= 0
+              ? Math.floor(parsed.donation)
+              : 0,
+        });
+        if (typeof parsed.agreedTerms === "boolean") {
+          setAgreedTerms(parsed.agreedTerms);
+        }
+      }
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn storage hoặc dữ liệu không hợp lệ
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
+  // Tự động lưu nháp vào sessionStorage (chỉ tồn tại trong phiên làm việc hiện tại)
+  useEffect(() => {
+    if (!draftHydrated) return;
+    try {
+      const hasInput =
+        formData.name.trim() !== "" ||
+        formData.phone.trim() !== "" ||
+        formData.email.trim() !== "" ||
+        formData.quantity !== 1 ||
+        formData.donation > 0 ||
+        agreedTerms;
+
+      if (hasInput) {
+        sessionStorage.setItem(
+          TICKET_DRAFT_STORAGE_KEY,
+          JSON.stringify({ ...formData, agreedTerms })
+        );
+      } else {
+        sessionStorage.removeItem(TICKET_DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn storage
+    }
+  }, [draftHydrated, formData, agreedTerms]);
+
+  const openPolicyModal = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    key: PolicyModalKey
+  ) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    setActivePolicyModal(key);
+  };
 
   const ticketPrice = 89000;
   const totalAmount = formData.quantity * ticketPrice + Number(formData.donation || 0);
@@ -63,6 +133,9 @@ export default function TicketForm() {
       });
 
       const { orderCode } = response.data;
+      try {
+        sessionStorage.removeItem(TICKET_DRAFT_STORAGE_KEY);
+      } catch {}
       router.push(`/checkout/${orderCode}`);
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại sau.");
@@ -268,42 +341,56 @@ export default function TicketForm() {
             </span>
           </div>
 
-          <label className="flex items-start gap-2.5 text-xs sm:text-sm text-warm-brown cursor-pointer select-none">
-            <input
-              type="checkbox"
-              required
-              checked={agreedTerms}
-              onChange={(e) => setAgreedTerms(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded border-warm-sand accent-warm-orange shrink-0"
-            />
-            <span className="leading-relaxed">
-              Tôi đã đọc và đồng ý với{" "}
-              <Link
+          <div className="flex items-start gap-3 text-xs sm:text-sm text-warm-brown">
+            <label
+              htmlFor="agree-terms-checkbox"
+              className="p-1.5 -m-1.5 mt-0 cursor-pointer shrink-0 flex items-center"
+            >
+              <input
+                id="agree-terms-checkbox"
+                type="checkbox"
+                required
+                checked={agreedTerms}
+                onChange={(e) => setAgreedTerms(e.target.checked)}
+                className="w-4 h-4 rounded border-warm-sand accent-warm-orange cursor-pointer"
+              />
+            </label>
+            <div className="leading-relaxed">
+              <label htmlFor="agree-terms-checkbox" className="cursor-pointer select-none">
+                Tôi đã đọc và đồng ý với{" "}
+              </label>
+              <a
                 href="/chinh-sach/dieu-khoan"
-                target="_blank"
+                onClick={(e) => openPolicyModal(e, "dieu-khoan")}
                 className="text-warm-orange font-semibold underline hover:text-warm-brown"
               >
                 Điều kiện giao dịch &amp; Hoàn/Đổi vé
-              </Link>
-              ,{" "}
-              <Link
+              </a>
+              <label htmlFor="agree-terms-checkbox" className="cursor-pointer select-none">
+                ,{" "}
+              </label>
+              <a
                 href="/chinh-sach/thanh-toan"
-                target="_blank"
+                onClick={(e) => openPolicyModal(e, "thanh-toan")}
                 className="text-warm-orange font-semibold underline hover:text-warm-brown"
               >
                 Chính sách thanh toán
-              </Link>{" "}
-              và{" "}
-              <Link
+              </a>
+              <label htmlFor="agree-terms-checkbox" className="cursor-pointer select-none">
+                {" "}và{" "}
+              </label>
+              <a
                 href="/chinh-sach/bao-mat"
-                target="_blank"
+                onClick={(e) => openPolicyModal(e, "bao-mat")}
                 className="text-warm-orange font-semibold underline hover:text-warm-brown"
               >
                 Chính sách bảo mật thông tin
-              </Link>
-              .
-            </span>
-          </label>
+              </a>
+              <label htmlFor="agree-terms-checkbox" className="cursor-pointer select-none">
+                .
+              </label>
+            </div>
+          </div>
 
           <button
             type="submit"
@@ -314,6 +401,12 @@ export default function TicketForm() {
           </button>
         </div>
       </form>
+
+      <PolicyQuickModal
+        activePolicy={activePolicyModal}
+        onSelectPolicy={setActivePolicyModal}
+        onClose={() => setActivePolicyModal(null)}
+      />
     </div>
   );
 }
