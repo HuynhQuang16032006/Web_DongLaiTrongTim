@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 export default function PaymentPolicyPage() {
   return (
     <PolicyLayout
-      title="Chính Sách Thanh Toán & Giao Nhận Vé Điện Tử"
-      subtitle="Công bố công khai theo Điều 33 và Điều 34 Nghị định 52/2013/NĐ-CP"
+      title="Chính Sách Thanh Toán, Giao Nhận Vé & Khiếu Nại Thanh Toán"
+      subtitle="Công bố công khai theo Luật Thương mại điện tử số 122/2025/QH15 và Nghị định 243/2026/NĐ-CP ngày 30/06/2026"
       activePath="thanh-toan"
     >
       <PaymentPolicyContent />

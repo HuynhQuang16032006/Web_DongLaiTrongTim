@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 export default function TermsPolicyPage() {
   return (
     <PolicyLayout
-      title="Điều Kiện Giao Dịch Chung & Chính Sách Hoàn / Đổi Vé"
-      subtitle="Công bố công khai theo Điều 32 Nghị định 52/2013/NĐ-CP (sửa đổi bởi Nghị định 85/2021/NĐ-CP)"
+      title="Điều Kiện Giao Dịch Chung, Chính Sách Hoàn Tiền & Giải Quyết Khiếu Nại"
+      subtitle="Công bố công khai theo Luật Thương mại điện tử số 122/2025/QH15 và Nghị định 243/2026/NĐ-CP ngày 30/06/2026 (Điều 7, Điều 16)"
       activePath="dieu-khoan"
     >
       <TermsPolicyContent />

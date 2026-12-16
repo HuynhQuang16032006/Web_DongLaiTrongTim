@@ -13,14 +13,14 @@ export const POLICY_MODAL_META: Record<
 > = {
   "dieu-khoan": {
     shortLabel: "Điều kiện giao dịch",
-    title: "Điều Kiện Giao Dịch Chung & Chính Sách Hoàn / Đổi Vé",
-    subtitle: "Công bố công khai theo Điều 32 Nghị định 52/2013/NĐ-CP (sửa đổi bởi Nghị định 85/2021/NĐ-CP)",
+    title: "Điều Kiện Giao Dịch Chung, Chính Sách Hoàn Tiền & Giải Quyết Khiếu Nại",
+    subtitle: "Công bố công khai theo Luật Thương mại điện tử số 122/2025/QH15 và Nghị định 243/2026/NĐ-CP (Điều 7, Điều 16)",
     href: "/chinh-sach/dieu-khoan",
   },
   "thanh-toan": {
     shortLabel: "Thanh toán & Giao vé",
-    title: "Chính Sách Thanh Toán & Giao Nhận Vé Điện Tử",
-    subtitle: "Công bố công khai theo Điều 33 và Điều 34 Nghị định 52/2013/NĐ-CP",
+    title: "Chính Sách Thanh Toán, Giao Nhận Vé & Khiếu Nại Thanh Toán",
+    subtitle: "Công bố công khai theo Luật Thương mại điện tử số 122/2025/QH15 và Nghị định 243/2026/NĐ-CP",
     href: "/chinh-sach/thanh-toan",
   },
   "bao-mat": {
@@ -67,30 +67,67 @@ export function TermsPolicyContent() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-warm-dark">2. Chính sách Hủy vé, Hoàn tiền &amp; Chuyển nhượng vé</h2>
+        <h2 className="text-lg font-bold text-warm-dark">
+          2. Chính sách Chấm dứt dịch vụ, Hủy vé, Hoàn tiền &amp; Chuyển nhượng vé (Điều 16 Nghị định 243/2026/NĐ-CP)
+        </h2>
 
         <div className="p-4 rounded-2xl bg-warm-cream border border-warm-sand space-y-1.5">
-          <h3 className="font-bold text-warm-dark">a) Từ phía khán giả:</h3>
+          <h3 className="font-bold text-warm-dark">a) Chuyển nhượng / hủy vé theo nhu cầu cá nhân từ phía khán giả:</h3>
           <p>
             Do giới hạn <strong>{LEGAL_INFO.maxTickets} chỗ ngồi</strong> và phần nước được đặt trước với địa điểm, vé đã thanh toán thành công{" "}
             <strong>không áp dụng hủy vé hoặc hoàn tiền theo yêu cầu cá nhân</strong>. Tuy nhiên, khán giả được phép{" "}
-            <strong>tự do chuyển nhượng / tặng lại mã QR cho người khác tham dự mà không mất phí</strong>.
+            <strong>tự do chuyển nhượng / tặng lại mã QR cho người khác tham dự mà không mất phí</strong> trước giờ diễn.
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
-          <h3 className="font-bold text-emerald-900">b) Từ phía Ban Tổ Chức:</h3>
-          <ul className="list-disc pl-5 space-y-1.5 text-emerald-950">
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+          <h3 className="font-bold text-emerald-900">b) Chính sách hoàn tiền vé khi chấm dứt dịch vụ (hủy hoặc dời lịch chương trình):</h3>
+          <ul className="list-disc pl-5 space-y-2 text-emerald-950">
             <li>
-              <strong>Trường hợp chương trình bị hủy do sự kiện bất khả kháng:</strong> Ban Tổ Chức cam kết{" "}
-              <strong>hoàn trả 100% tiền vé (89.000 VNĐ/vé)</strong> qua chuyển khoản ngân hàng trong vòng{" "}
+              <strong>Trường hợp chương trình bị hủy DO sự kiện bất khả kháng</strong>{" "}
+              <em>(thiên tai, dịch bệnh, yêu cầu khẩn cấp từ cơ quan nhà nước có thẩm quyền...)</em>: Ban Tổ Chức thông báo công khai trong vòng{" "}
+              <strong>24 giờ</strong> và cam kết <strong>hoàn trả 100% tiền vé (89.000 VNĐ/vé)</strong> qua chuyển khoản ngân hàng về đúng tài khoản người thanh toán trong vòng{" "}
               <strong>07 ngày làm việc</strong> kể từ ngày thông báo hủy.
             </li>
             <li>
-              <strong>Trường hợp dời lịch tổ chức:</strong> Vé đã mua được <strong>giữ nguyên giá trị</strong> cho ngày tổ chức mới, hoặc khán giả có quyền yêu cầu{" "}
-              <strong>hoàn 100% tiền vé trong vòng 03 ngày</strong> kể từ thời điểm Ban Tổ Chức phát thông báo đổi lịch.
+              <strong>Trường hợp chương trình bị hủy KHÔNG DO sự kiện bất khả kháng</strong>{" "}
+              <em>(do lỗi chủ quan từ phía Ban Tổ Chức, thay đổi kế hoạch tổ chức hoặc không đáp ứng điều kiện tổ chức...)</em>: Ban Tổ Chức gửi thông báo chính thức kèm lời xin lỗi công khai và{" "}
+              <strong>hoàn trả 100% tiền vé (89.000 VNĐ/vé)</strong> về đúng tài khoản ngân hàng đã thanh toán trong vòng{" "}
+              <strong>03 ngày làm việc</strong> (chậm nhất không quá <strong>05 ngày làm việc</strong>) kể từ ngày thông báo hủy,{" "}
+              <strong>không khấu trừ bất kỳ khoản phí nào</strong> và chịu trách nhiệm bồi hoàn thiệt hại trực tiếp (nếu có) theo quy định pháp luật.
+            </li>
+            <li>
+              <strong>Trường hợp chương trình dời lịch tổ chức:</strong> Vé đã mua được <strong>giữ nguyên giá trị</strong> cho lịch diễn mới, hoặc khán giả có quyền yêu cầu{" "}
+              <strong>hoàn 100% tiền vé (89.000 VNĐ/vé)</strong> trong vòng <strong>03 ngày làm việc</strong> kể từ thời điểm gửi yêu cầu hoàn tiền sau thông báo dời lịch.
             </li>
           </ul>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+          <h3 className="font-bold text-amber-950">c) Cách xử lý khoản quyên góp thêm (đóng góp tự nguyện) khi chương trình bị hủy hoặc dời lịch:</h3>
+          <ul className="list-disc pl-5 space-y-1.5 text-amber-950">
+            <li>
+              <strong>Khi chương trình dời lịch:</strong> Khoản quyên góp thêm tiếp tục được giữ nguyên tại tài khoản thiện nguyện riêng MB Bank{" "}
+              <strong className="font-mono">{LEGAL_INFO.bankAccountNumber}</strong> để trao tặng đến{" "}
+              <strong>{LEGAL_INFO.intendedBeneficiary}</strong> theo đúng mục đích cam kết. Trường hợp người đóng góp có yêu cầu hoàn lại trong vòng{" "}
+              <strong>03 ngày làm việc</strong> kể từ thông báo dời lịch, Ban Tổ Chức <strong>hoàn trả 100%</strong> về đúng tài khoản đã chuyển trong vòng{" "}
+              <strong>03 ngày làm việc</strong>.
+            </li>
+            <li>
+              <strong>Khi chương trình bị hủy (dù do hay không do sự kiện bất khả kháng):</strong> Trong vòng <strong>03 ngày làm việc</strong> kể từ thông báo hủy, Ban Tổ Chức chủ động liên hệ trực tiếp người đóng góp qua Email/Zalo để lựa chọn 01 trong 02 phương án:
+              <ul className="list-circle pl-5 mt-1 space-y-1">
+                <li>
+                  <strong>Phương án 1:</strong> Hoàn trả <strong>100% khoản quyên góp thêm</strong> về đúng tài khoản ngân hàng người đã chuyển (hoàn tất trong vòng <strong>03 – 05 ngày làm việc</strong>).
+                </li>
+                <li>
+                  <strong>Phương án 2:</strong> Tiếp tục trao tặng <strong>100% khoản đóng góp</strong> đến <strong>{LEGAL_INFO.intendedBeneficiary}</strong> (hoặc thực hiện theo Điều 18 Nghị định 93/2021/NĐ-CP) khi có <strong>xác nhận đồng ý rõ ràng</strong> của người đóng góp, kèm công khai sao kê minh bạch.
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <p className="text-xs sm:text-sm text-amber-900 pt-1">
+            * Tài khoản tiếp nhận thiện nguyện riêng MB Bank <strong className="font-mono">{LEGAL_INFO.bankAccountNumber}</strong> (chủ tài khoản {LEGAL_INFO.bankAccountHolder}) đã được thông báo chính thức đến <strong>UBND Phường Bảy Hiền, TP. Hồ Chí Minh (Số công văn đến 1929 ngày 10/12/2026)</strong>, có xác nhận số dư ban đầu <strong>0 VNĐ</strong> của ngân hàng và xác nhận đồng ý tiếp nhận từ <strong>Làng Trẻ em SOS Gò Vấp</strong> theo đúng Nghị định 93/2021/NĐ-CP.
+          </p>
         </div>
       </section>
 
@@ -115,6 +152,56 @@ export function TermsPolicyContent() {
             <strong>Nghĩa vụ của Khán giả:</strong> Cung cấp chính xác Họ tên, Số điện thoại và Email khi đặt vé; thanh toán đúng số tiền và nội dung mã đơn hàng; tuân thủ nội quy văn minh tại không gian biểu diễn của {LEGAL_INFO.eventVenue}.
           </li>
         </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-warm-dark">
+          5. Phương thức tiếp nhận và giải quyết phản ánh, yêu cầu, khiếu nại (Điều 7 Nghị định 243/2026/NĐ-CP)
+        </h2>
+        <div className="p-4 rounded-2xl bg-warm-cream border border-warm-sand space-y-1.5">
+          <h3 className="font-bold text-warm-dark">a) Kênh tiếp nhận chính thức:</h3>
+          <ul className="list-disc pl-5 space-y-1">
+            <li><strong>Hotline / Zalo hỗ trợ trực tiếp:</strong> {LEGAL_INFO.phone} ({LEGAL_INFO.ownerName})</li>
+            <li><strong>Email tiếp nhận:</strong> {LEGAL_INFO.email}</li>
+            <li>
+              <strong>Fanpage chính thức:</strong>{" "}
+              <a href={LEGAL_INFO.facebookUrl} target="_blank" rel="noopener noreferrer" className="text-warm-orange font-semibold underline">
+                Đọng Band
+              </a>
+            </li>
+            <li><strong>Địa chỉ liên hệ trực tiếp:</strong> {LEGAL_INFO.address}</li>
+          </ul>
+        </div>
+
+        <div className="space-y-1.5">
+          <h3 className="font-bold text-warm-dark">b) Quy trình tiếp nhận và giải quyết khiếu nại về vé, thanh toán và hoàn tiền:</h3>
+          <ol className="list-decimal pl-5 space-y-1.5">
+            <li>
+              <strong>Bước 1 — Tiếp nhận &amp; phản hồi ban đầu:</strong> Khán giả gửi yêu cầu/khiếu nại kèm mã đơn hàng, ảnh chụp biên lai chuyển khoản hoặc mã vé QR qua các kênh trên. Ban Tổ Chức xác nhận tiếp nhận và <strong>phản hồi ban đầu trong vòng 24 giờ</strong> (chậm nhất 01 ngày làm việc).
+            </li>
+            <li>
+              <strong>Bước 2 — Kiểm tra &amp; đối soát:</strong> Ban Tổ Chức kiểm tra sao kê tài khoản MB Bank (<span className="font-mono">{LEGAL_INFO.bankAccountNumber}</span>), dữ liệu đối soát SePay và trạng thái phát hành vé điện tử (E-Ticket) trong vòng <strong>01 – 02 ngày làm việc</strong>.
+            </li>
+            <li>
+              <strong>Bước 3 — Xử lý &amp; giải quyết:</strong>
+              <ul className="list-disc pl-5 mt-1 space-y-1">
+                <li>Đối với lỗi kỹ thuật chưa nhận được vé điện tử, sai thông tin trên vé hoặc chuyển khoản dư/trùng lệnh: Ban Tổ Chức cấp lại vé điện tử hợp lệ hoặc hoàn trả phần tiền chênh lệch ngay sau khi hoàn tất đối soát.</li>
+                <li>Đối với yêu cầu hoàn tiền do hủy/dời lịch chương trình hoặc xử lý khoản quyên góp thêm: Ban Tổ Chức chuyển khoản hoàn trả trực tiếp về đúng tài khoản ngân hàng người đã thanh toán theo chính sách tại Mục 2.</li>
+              </ul>
+            </li>
+            <li>
+              <strong>Bước 4 — Thông báo hoàn tất:</strong> Ban Tổ Chức gửi kết quả xử lý (kèm chứng từ chuyển khoản hoàn tiền nếu có) qua Email/Zalo để khán giả xác nhận hoàn tất.
+            </li>
+          </ol>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-1 text-sky-950">
+          <p><strong>c) Cam kết thời hạn xử lý:</strong></p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li><strong>Thời hạn phản hồi ban đầu:</strong> Trong vòng <strong>24 giờ</strong> (tối đa 01 ngày làm việc) kể từ thời điểm tiếp nhận phản ánh, yêu cầu, khiếu nại.</li>
+            <li><strong>Thời hạn giải quyết hoàn tất:</strong> Từ <strong>02 đến 05 ngày làm việc</strong> (tối đa không quá <strong>07 ngày làm việc</strong> đối với các trường hợp cần tra soát ngân hàng phức tạp).</li>
+          </ul>
+        </div>
       </section>
     </>
   );
@@ -157,6 +244,21 @@ export function PaymentPolicyContent() {
           <li><strong>Nhận vé trực tiếp trên màn hình thanh toán:</strong> Giao diện tự động chuyển sang trạng thái <em>&quot;Thanh toán thành công!&quot;</em>, hiển thị hình ảnh vé điện tử mang tên khán giả kèm mã QR và nút <strong>&quot;Tải ảnh vé về máy&quot;</strong>.</li>
           <li><strong>Nhận vé qua Email:</strong> Hệ thống đồng thời gửi 01 email xác nhận đính kèm tệp ảnh vé (<code>.png</code>) và chi tiết đơn hàng tới địa chỉ Email khán giả đã đăng ký.</li>
           <li><strong>Hỗ trợ khi không nhận được email:</strong> Khán giả vui lòng kiểm tra mục <em>Thư rác (Spam / Quảng cáo)</em> hoặc nhắn Zalo <strong>{LEGAL_INFO.phone}</strong> / Email <strong>{LEGAL_INFO.email}</strong> để Ban Tổ Chức hỗ trợ cập nhật lại địa chỉ email và gửi lại vé miễn phí.</li>
+        </ol>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold text-warm-dark">
+          4. Quy trình tiếp nhận &amp; giải quyết phản ánh, khiếu nại về thanh toán và hoàn tiền (Điều 7 Nghị định 243/2026/NĐ-CP)
+        </h2>
+        <p>
+          Mọi phản ánh, khiếu nại phát sinh về giao dịch chuyển khoản, đối soát đơn vé, cấp lại E-Ticket hoặc hoàn tiền (khi hủy/dời lịch) được tiếp nhận qua Hotline/Zalo <strong>{LEGAL_INFO.phone}</strong>, Email <strong>{LEGAL_INFO.email}</strong>, Fanpage Đọng Band hoặc trực tiếp tại <strong>{LEGAL_INFO.address}</strong> theo quy trình 04 bước:
+        </p>
+        <ol className="list-decimal pl-5 space-y-1.5">
+          <li><strong>Tiếp nhận &amp; phản hồi ban đầu:</strong> Xác nhận tiếp nhận trong vòng <strong>24 giờ</strong> (tối đa 01 ngày làm việc) kể từ khi nhận thông tin và ảnh biên lai giao dịch.</li>
+          <li><strong>Kiểm tra &amp; đối soát:</strong> Kiểm tra sao kê MB Bank (<span className="font-mono">{LEGAL_INFO.bankAccountNumber}</span>) và lịch sử đối soát SePay trong vòng <strong>01 – 02 ngày làm việc</strong>.</li>
+          <li><strong>Xử lý &amp; hoàn tiền:</strong> Kích hoạt/cấp lại vé điện tử ngay nếu lỗi kỹ thuật, hoặc chuyển khoản hoàn trả 100% về đúng tài khoản người thanh toán nếu trùng lệnh/hủy/dời lịch.</li>
+          <li><strong>Thông báo kết quả:</strong> Gửi xác nhận kết quả và chứng từ hoàn tiền (nếu có) qua Email/Zalo trong vòng <strong>02 – 05 ngày làm việc</strong> (tối đa không quá <strong>07 ngày làm việc</strong> với giao dịch cần tra soát ngân hàng).</li>
         </ol>
       </section>
     </>

@@ -39,13 +39,22 @@ export default function TransparencyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-warm-dark">2. Đơn vị tiếp nhận dự kiến</h2>
+        <h2 className="text-lg font-bold text-warm-dark">2. Đơn vị tiếp nhận chính thức &amp; Cơ sở pháp lý (Nghị định 93/2021/NĐ-CP)</h2>
         <p>
-          Toàn bộ nguồn quỹ thiện nguyện thu được sau khi thanh toán phần nước uống cho địa điểm tổ chức <strong>dự kiến được trao tặng tới {LEGAL_INFO.intendedBeneficiary}</strong>.
+          Toàn bộ nguồn quỹ thiện nguyện thu được sau khi thanh toán phần nước uống cho địa điểm tổ chức sẽ được trao tặng trực tiếp tới{" "}
+          <strong>{LEGAL_INFO.intendedBeneficiary}</strong>.
         </p>
-        <p className="text-xs sm:text-sm text-warm-brown italic">
-          * Lưu ý minh bạch: Tại thời điểm mở bán vé, Ban Tổ Chức đang tiến hành thủ tục liên hệ và xác nhận lịch trao quà chính thức với đơn vị tiếp nhận. Thông tin xác nhận, hình ảnh và biên bản bàn giao có xác nhận từ đơn vị tiếp nhận sẽ được cập nhật công khai đầy đủ sau chương trình. Trong trường hợp có thay đổi địa chỉ trao tặng do yếu tố khách quan, Ban Tổ Chức sẽ thông báo công khai và minh bạch đến toàn thể khán giả trước khi thực hiện trao quỹ.
-        </p>
+        <ul className="list-disc pl-5 space-y-1.5">
+          <li>
+            <strong>Thông báo chính quyền địa phương:</strong> Cá nhân đứng ra vận động (<strong>{LEGAL_INFO.ownerName}</strong>) đã gửi thông báo chính thức đến <strong>UBND Phường Bảy Hiền, TP. Hồ Chí Minh</strong> theo Mục 2 Nghị định 93/2021/NĐ-CP (đã được tiếp nhận, <strong>Số công văn đến 1929 ngày 10/12/2026</strong>).
+          </li>
+          <li>
+            <strong>Xác nhận từ đơn vị thụ hưởng:</strong> Chương trình đã nhận được <strong>email xác nhận đồng ý tiếp nhận chính thức</strong> từ <strong>Làng Trẻ em SOS Gò Vấp</strong> ngày <strong>10/12/2026</strong>.
+          </li>
+          <li>
+            <strong>Xác nhận tài khoản riêng từ ngân hàng:</strong> Tài khoản MB Bank <strong className="font-mono">{LEGAL_INFO.bankAccountNumber}</strong> đã có <strong>Giấy xác nhận số dư ban đầu 0 VNĐ</strong> có dấu đỏ từ MB Bank Chi nhánh Thống Nhất ngày <strong>10/12/2026</strong>.
+          </li>
+        </ul>
       </section>
 
       <section className="space-y-2">
@@ -57,11 +66,11 @@ export default function TransparencyPolicyPage() {
             <strong>{LEGAL_INFO.bankAccountHolder}</strong>.
           </li>
           <li>
-            <strong>Nguyên tắc quản lý dòng tiền:</strong> Tài khoản bắt đầu từ số dư <strong>0 VNĐ</strong> khi mở bán vé và <strong>không phát sinh bất kỳ giao dịch cá nhân nào khác</strong> trong suốt thời gian tiếp nhận đến khi hoàn tất thanh toán chi phí nhà hàng và trao quà thiện nguyện.
+            <strong>Nguyên tắc quản lý dòng tiền:</strong> Tài khoản bắt đầu từ số dư <strong>0 VNĐ</strong> khi mở bán vé, <strong>0% khấu trừ chi phí tổ chức</strong> của Ban Tổ Chức và <strong>không phát sinh bất kỳ giao dịch cá nhân nào khác</strong> trong suốt thời gian tiếp nhận đến khi hoàn tất thanh toán chi phí nước tại nhà hàng và trao quà thiện nguyện.
           </li>
           <li>
             <strong>Thời hạn công khai sao kê:</strong> Trong vòng{" "}
-            <strong>{LEGAL_INFO.statementPublishDays} ngày sau đêm diễn (chậm nhất ngày 16/01/2027)</strong>, Ban Tổ Chức sẽ đăng tải công khai toàn bộ bản sao kê ngân hàng chi tiết, hóa đơn/biên nhận thanh toán với {LEGAL_INFO.eventVenue} và chứng từ trao tặng thiện nguyện trên Fanpage chính thức của{" "}
+            <strong>{LEGAL_INFO.statementPublishDays} ngày sau đêm diễn (chậm nhất ngày 16/01/2027)</strong>, Ban Tổ Chức sẽ đăng tải công khai toàn bộ bản sao kê ngân hàng chi tiết, hóa đơn/biên nhận thanh toán với {LEGAL_INFO.eventVenue}, chứng từ trao tặng thiện nguyện trên website này và Fanpage chính thức của{" "}
             <a
               href={LEGAL_INFO.facebookUrl}
               target="_blank"
@@ -69,7 +78,20 @@ export default function TransparencyPolicyPage() {
               className="text-warm-orange font-semibold underline"
             >
               Đọng Band
-            </a>.
+            </a>{" "}
+            đồng thời gửi báo cáo kết quả tiếp nhận – phân phối về UBND Phường Bảy Hiền để niêm yết công khai theo quy định.
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold text-warm-dark">4. Xử lý khoản quyên góp thêm khi chương trình bị hủy hoặc dời lịch</h2>
+        <ul className="list-disc pl-5 space-y-1.5">
+          <li>
+            <strong>Trường hợp dời lịch:</strong> Khoản quyên góp thêm tiếp tục được giữ nguyên trong tài khoản thiện nguyện riêng MB Bank <strong className="font-mono">{LEGAL_INFO.bankAccountNumber}</strong> để trao tặng đến <strong>{LEGAL_INFO.intendedBeneficiary}</strong>. Nếu người đóng góp yêu cầu hoàn lại trong vòng <strong>03 ngày làm việc</strong> kể từ thông báo dời lịch, BTC hoàn trả <strong>100%</strong> về đúng tài khoản đã chuyển trong vòng <strong>03 ngày làm việc</strong>.
+          </li>
+          <li>
+            <strong>Trường hợp hủy chương trình (dù do hay không do sự kiện bất khả kháng):</strong> Trong vòng <strong>03 ngày làm việc</strong> kể từ thông báo hủy, BTC liên hệ trực tiếp người đóng góp qua Email/Zalo để lựa chọn: <strong>(1) hoàn trả 100%</strong> khoản quyên góp thêm về đúng tài khoản đã chuyển trong vòng <strong>03 – 05 ngày làm việc</strong>; hoặc <strong>(2) tiếp tục trao tặng 100%</strong> đến <strong>{LEGAL_INFO.intendedBeneficiary}</strong> (theo Điều 18 Nghị định 93/2021/NĐ-CP) khi có xác nhận đồng ý rõ ràng của người đóng góp, kèm công khai sao kê minh bạch.
           </li>
         </ul>
       </section>
