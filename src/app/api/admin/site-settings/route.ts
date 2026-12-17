@@ -51,6 +51,11 @@ export async function PATCH(req: Request) {
         ? body.donationEnabled
         : current.donationEnabled;
 
+    const nextShowFundProgress =
+      typeof body.showFundProgress === "boolean"
+        ? body.showFundProgress
+        : current.showFundProgress;
+
     let nextPausedNotice = current.pausedNotice;
     if (typeof body.pausedNotice === "string") {
       const cleaned = body.pausedNotice.replace(/\s+/g, " ").trim().slice(0, 400);
@@ -77,6 +82,7 @@ export async function PATCH(req: Request) {
       update: {
         ticketSalesEnabled: nextTicketSalesEnabled,
         donationEnabled: nextDonationEnabled,
+        showFundProgress: nextShowFundProgress,
         pausedNotice: nextPausedNotice,
         waitlistUrl: nextWaitlistUrl,
         updatedByName: admin.displayName,
@@ -85,6 +91,7 @@ export async function PATCH(req: Request) {
         id: "global",
         ticketSalesEnabled: nextTicketSalesEnabled,
         donationEnabled: nextDonationEnabled,
+        showFundProgress: nextShowFundProgress,
         pausedNotice: nextPausedNotice || DEFAULT_PAUSED_NOTICE,
         waitlistUrl: nextWaitlistUrl || DEFAULT_WAITLIST_URL,
         updatedByName: admin.displayName,
@@ -97,6 +104,7 @@ export async function PATCH(req: Request) {
         settings: {
           ticketSalesEnabled: updated.ticketSalesEnabled,
           donationEnabled: updated.donationEnabled,
+          showFundProgress: updated.showFundProgress,
           pausedNotice: updated.pausedNotice,
           waitlistUrl: updated.waitlistUrl,
           updatedByName: updated.updatedByName,

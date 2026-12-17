@@ -2,10 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket, Heart, Loader2, Gift, MessageSquareHeart, Clock, ExternalLink } from "lucide-react";
+import {
+  Ticket,
+  Heart,
+  Loader2,
+  Gift,
+  MessageSquareHeart,
+  Clock,
+  ExternalLink,
+  Search,
+  HeartHandshake,
+} from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 import PolicyQuickModal from "./PolicyQuickModal";
+import TicketLookupModal from "./TicketLookupModal";
 import { PolicyModalKey } from "./PolicyContent";
 import { TICKET_DRAFT_STORAGE_KEY } from "@/lib/legal-config";
 
@@ -44,11 +55,15 @@ export default function TicketForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [activePolicyModal, setActivePolicyModal] = useState<PolicyModalKey | null>(null);
+  const [showLookupModal, setShowLookupModal] = useState(false);
   const [siteSettings, setSiteSettings] = useState<{
     ticketSalesEnabled: boolean;
     donationEnabled: boolean;
+    showFundProgress: boolean;
     pausedNotice: string;
     waitlistUrl: string;
+    isSoldOut: boolean;
+    fundSummary: { totalCharityFund: number; contributorCount: number } | null;
   } | null>(null);
 
   // Tải trạng thái Bật/Tắt cổng thanh toán từ Super Admin
@@ -61,6 +76,7 @@ export default function TicketForm() {
         const resolved = {
           ticketSalesEnabled: Boolean(data?.ticketSalesEnabled),
           donationEnabled: Boolean(data?.donationEnabled),
+          showFundProgress: Boolean(data?.showFundProgress),
           pausedNotice:
             typeof data?.pausedNotice === "string" && data.pausedNotice.trim()
               ? data.pausedNotice
@@ -69,10 +85,12 @@ export default function TicketForm() {
             typeof data?.waitlistUrl === "string"
               ? data.waitlistUrl
               : "https://forms.gle/nCMkQuNuYwyXXj388",
+          isSoldOut: Boolean(data?.isSoldOut),
+          fundSummary: data?.fundSummary || null,
         };
         setSiteSettings(resolved);
-        // Nếu bán vé tạm tắt nhưng quyên góp vẫn mở -> tự động chuyển sang tab Quyên góp
-        if (!resolved.ticketSalesEnabled && resolved.donationEnabled) {
+        // Nếu bán vé tạm tắt (hoặc hết vé) nhưng quyên góp vẫn mở -> tự chuyển sang tab Quyên góp
+        if ((!resolved.ticketSalesEnabled || resolved.isSoldOut) && resolved.donationEnabled) {
           setMode("donation");
         } else if (resolved.ticketSalesEnabled && !resolved.donationEnabled) {
           setMode("ticket");
@@ -83,9 +101,12 @@ export default function TicketForm() {
         setSiteSettings({
           ticketSalesEnabled: false,
           donationEnabled: false,
+          showFundProgress: false,
           pausedNotice:
             "Cổng đặt vé trực tuyến đang tạm đóng để hoàn tất khâu chuẩn bị. Quý khán giả vui lòng đăng ký giữ chỗ ưu tiên (0đ) để nhận thông báo mở bán sớm nhất!",
           waitlistUrl: "https://forms.gle/nCMkQuNuYwyXXj388",
+          isSoldOut: false,
+          fundSummary: null,
         });
       });
     return () => {
@@ -259,129 +280,188 @@ export default function TicketForm() {
   }
 
   const bothDisabled = !siteSettings.ticketSalesEnabled && !siteSettings.donationEnabled;
+  const ticketTabSoldOut = !isDonationOnly && siteSettings.ticketSalesEnabled && siteSettings.isSoldOut;
   const currentTabDisabled = isDonationOnly
     ? !siteSettings.donationEnabled
-    : !siteSettings.ticketSalesEnabled;
+    : !siteSettings.ticketSalesEnabled || siteSettings.isSoldOut;
+
+  const fundProgressBanner =
+    siteSettings.showFundProgress && siteSettings.fundSummary ? (
+      <div className="mb-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#8B1E1E] via-[#991B1B] to-[#B45309] text-white shadow-lg border border-amber-300/30">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-white/15 shrink-0">
+              <HeartHandshake size={22} className="text-amber-200" />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-amber-200 font-semibold">
+                Quỹ thiện nguyện hướng về Làng Trẻ em SOS Gò Vấp
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-white mt-0.5">
+                {new Intl.NumberFormat("vi-VN").format(siteSettings.fundSummary.totalCharityFund)} VNĐ
+              </p>
+            </div>
+          </div>
+          <div className="sm:text-right text-xs text-amber-100/90 leading-relaxed">
+            <p className="font-semibold text-white">
+              {siteSettings.fundSummary.contributorCount} lượt chung tay
+            </p>
+            <p className="text-[11px] opacity-85">Cập nhật tự động (44k/vé + quyên góp)</p>
+          </div>
+        </div>
+      </div>
+    ) : null;
+
+  const lookupTriggerBar = (
+    <div className="mt-5 text-center">
+      <button
+        type="button"
+        onClick={() => setShowLookupModal(true)}
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 hover:bg-white text-warm-brown hover:text-warm-dark border border-warm-sand shadow-sm text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+      >
+        <Search size={14} className="text-warm-orange" />
+        Đã đặt vé hoặc quyên góp? <span className="underline font-semibold">Tra cứu lại Vé QR &amp; Thiệp Tri Ân</span>
+      </button>
+    </div>
+  );
 
   if (bothDisabled) {
     return (
-      <div className="bg-white/90 backdrop-blur-sm p-6 md:p-10 rounded-2xl shadow-xl border border-warm-sand/60 text-center space-y-5">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300/70 text-amber-900 text-xs font-bold uppercase tracking-wider">
-          <Clock size={14} />
-          Sắp mở bán chính thức
-        </div>
-
-        <div className="space-y-2.5 max-w-xl mx-auto">
-          <h3 className="text-2xl sm:text-3xl font-playfair font-bold text-warm-dark">
-            Cổng thanh toán trực tuyến đang tạm đóng
-          </h3>
-          <p className="text-warm-brown text-sm sm:text-base leading-relaxed">
-            {siteSettings.pausedNotice}
-          </p>
-        </div>
-
-        {siteSettings.waitlistUrl && /^https?:\/\//i.test(siteSettings.waitlistUrl) && (
-          <div className="pt-2">
-            <a
-              href={siteSettings.waitlistUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-lg hover:shadow-xl transition-all text-sm sm:text-base w-full sm:w-auto"
-            >
-              <Ticket size={18} />
-              Đăng ký giữ chỗ ưu tiên (0đ)
-              <ExternalLink size={16} />
-            </a>
+      <div>
+        {fundProgressBanner}
+        <div className="bg-white/90 backdrop-blur-sm p-6 md:p-10 rounded-2xl shadow-xl border border-warm-sand/60 text-center space-y-5">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300/70 text-amber-900 text-xs font-bold uppercase tracking-wider">
+            <Clock size={14} />
+            Sắp mở bán chính thức
           </div>
-        )}
 
-        <div className="pt-4 border-t border-warm-sand/60 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-warm-brown">
-          <span>Giới hạn 120 suất</span>
-          <span>•</span>
-          <span>89.000đ/vé (gồm 45k nước + 44k quỹ SOS Gò Vấp)</span>
-          <span>•</span>
-          <span>17h30 Thứ Bảy, 09/01/2027</span>
+          <div className="space-y-2.5 max-w-xl mx-auto">
+            <h3 className="text-2xl sm:text-3xl font-playfair font-bold text-warm-dark">
+              Cổng thanh toán trực tuyến đang tạm đóng
+            </h3>
+            <p className="text-warm-brown text-sm sm:text-base leading-relaxed">
+              {siteSettings.pausedNotice}
+            </p>
+          </div>
+
+          {siteSettings.waitlistUrl && /^https?:\/\//i.test(siteSettings.waitlistUrl) && (
+            <div className="pt-2">
+              <a
+                href={siteSettings.waitlistUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-lg hover:shadow-xl transition-all text-sm sm:text-base w-full sm:w-auto"
+              >
+                <Ticket size={18} />
+                Đăng ký giữ chỗ ưu tiên (0đ)
+                <ExternalLink size={16} />
+              </a>
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-warm-sand/60 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-warm-brown">
+            <span>Giới hạn 120 suất</span>
+            <span>•</span>
+            <span>89.000đ/vé (gồm 45k nước + 44k quỹ SOS Gò Vấp)</span>
+            <span>•</span>
+            <span>17h30 Thứ Bảy, 09/01/2027</span>
+          </div>
         </div>
+        {lookupTriggerBar}
+        <TicketLookupModal open={showLookupModal} onClose={() => setShowLookupModal(false)} />
       </div>
     );
   }
 
   return (
-    <div className="bg-white/80 backdrop-blur-sm p-5 md:p-8 rounded-2xl shadow-xl border border-warm-sand/50">
-      {/* 2-Tab Switcher: Đặt vé tham dự vs Chỉ quyên góp */}
-      <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-warm-cream rounded-2xl border border-warm-sand mb-6">
-        <button
-          type="button"
-          onClick={() => {
-            setMode("ticket");
-            setPhoneError("");
-          }}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-            !isDonationOnly
-              ? "bg-warm-orange text-white shadow-sm"
-              : "text-warm-brown hover:text-warm-dark hover:bg-white/60"
-          }`}
-        >
-          <Ticket size={16} className="shrink-0" />
-          <span>Đặt vé tham dự</span>
-          {!siteSettings.ticketSalesEnabled && (
-            <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
-              Sắp mở
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode("donation");
-            setPhoneError("");
-          }}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-            isDonationOnly
-              ? "bg-[#991B1B] text-white shadow-sm"
-              : "text-warm-brown hover:text-warm-dark hover:bg-white/60"
-          }`}
-        >
-          <Gift size={16} className="shrink-0" />
-          <span>Chỉ quyên góp</span>
-          {!siteSettings.donationEnabled && (
-            <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
-              Tạm đóng
-            </span>
-          )}
-        </button>
-      </div>
-
-      {currentTabDisabled ? (
-        <div className="py-8 px-4 text-center space-y-5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold uppercase tracking-wider">
-            <Clock size={13} />
-            {isDonationOnly ? "Tạm đóng cổng quyên góp" : "Sắp mở bán vé chính thức"}
-          </div>
-          <p className="text-warm-brown text-sm sm:text-base max-w-lg mx-auto leading-relaxed">
-            {isDonationOnly
-              ? "Cổng đóng góp trực tuyến không kèm vé hiện đang tạm đóng. Bạn vẫn có thể ủng hộ quỹ bằng cách đặt vé tham dự đêm nhạc ở tab bên cạnh."
-              : siteSettings.pausedNotice}
-          </p>
-          {!isDonationOnly &&
-            siteSettings.waitlistUrl &&
-            /^https?:\/\//i.test(siteSettings.waitlistUrl) && (
-              <div>
-                <a
-                  href={siteSettings.waitlistUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-md transition-all text-sm"
-                >
-                  <Ticket size={17} />
-                  Đăng ký giữ chỗ ưu tiên (0đ)
-                  <ExternalLink size={15} />
-                </a>
-              </div>
+    <div>
+      {fundProgressBanner}
+      <div className="bg-white/80 backdrop-blur-sm p-5 md:p-8 rounded-2xl shadow-xl border border-warm-sand/50">
+        {/* 2-Tab Switcher: Đặt vé tham dự vs Chỉ quyên góp */}
+        <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-warm-cream rounded-2xl border border-warm-sand mb-6">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("ticket");
+              setPhoneError("");
+            }}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              !isDonationOnly
+                ? "bg-warm-orange text-white shadow-sm"
+                : "text-warm-brown hover:text-warm-dark hover:bg-white/60"
+            }`}
+          >
+            <Ticket size={16} className="shrink-0" />
+            <span>Đặt vé tham dự</span>
+            {!siteSettings.ticketSalesEnabled ? (
+              <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
+                Sắp mở
+              </span>
+            ) : siteSettings.isSoldOut ? (
+              <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
+                Hết vé
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("donation");
+              setPhoneError("");
+            }}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              isDonationOnly
+                ? "bg-[#991B1B] text-white shadow-sm"
+                : "text-warm-brown hover:text-warm-dark hover:bg-white/60"
+            }`}
+          >
+            <Gift size={16} className="shrink-0" />
+            <span>Chỉ quyên góp</span>
+            {!siteSettings.donationEnabled && (
+              <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
+                Tạm đóng
+              </span>
             )}
+          </button>
         </div>
-      ) : (
-        <>
+
+        {currentTabDisabled ? (
+          <div className="py-8 px-4 text-center space-y-5">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold uppercase tracking-wider">
+              <Clock size={13} />
+              {isDonationOnly
+                ? "Tạm đóng cổng quyên góp"
+                : ticketTabSoldOut
+                ? "Đã hết 120/120 vé"
+                : "Sắp mở bán vé chính thức"}
+            </div>
+            <p className="text-warm-brown text-sm sm:text-base max-w-lg mx-auto leading-relaxed">
+              {isDonationOnly
+                ? "Cổng đóng góp trực tuyến không kèm vé hiện đang tạm đóng. Bạn vẫn có thể ủng hộ quỹ bằng cách đặt vé tham dự đêm nhạc ở tab bên cạnh."
+                : ticketTabSoldOut
+                ? "Đêm nhạc Đọng Lại Trong Tim 2027 đã đạt giới hạn 120/120 ghế! Cảm ơn tình cảm của quý khán giả — bạn vẫn có thể gửi quà Tết từ xa cho Làng Trẻ em SOS Gò Vấp ở tab \"Chỉ quyên góp\" nhé."
+                : siteSettings.pausedNotice}
+            </p>
+            {!isDonationOnly &&
+              !ticketTabSoldOut &&
+              siteSettings.waitlistUrl &&
+              /^https?:\/\//i.test(siteSettings.waitlistUrl) && (
+                <div>
+                  <a
+                    href={siteSettings.waitlistUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-md transition-all text-sm"
+                  >
+                    <Ticket size={17} />
+                    Đăng ký giữ chỗ ưu tiên (0đ)
+                    <ExternalLink size={15} />
+                  </a>
+                </div>
+              )}
+          </div>
+        ) : (
+          <>
 
       <div className="text-center mb-7">
         <h3 className="text-2xl font-playfair font-bold text-warm-dark mb-1.5">
@@ -803,6 +883,9 @@ export default function TicketForm() {
         onSelectPolicy={setActivePolicyModal}
         onClose={() => setActivePolicyModal(null)}
       />
+      </div>
+      {lookupTriggerBar}
+      <TicketLookupModal open={showLookupModal} onClose={() => setShowLookupModal(false)} />
     </div>
   );
 }

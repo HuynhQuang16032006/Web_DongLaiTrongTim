@@ -7,6 +7,7 @@ import {
   Power,
   Ticket,
   Gift,
+  HeartHandshake,
   Loader2,
   Settings2,
   Save,
@@ -18,6 +19,7 @@ import {
 interface AdminSiteSettings {
   ticketSalesEnabled: boolean;
   donationEnabled: boolean;
+  showFundProgress: boolean;
   pausedNotice: string;
   waitlistUrl: string;
   updatedByName: string | null;
@@ -50,12 +52,18 @@ export default function PaymentControlPanel() {
     fetchSettings();
   }, [fetchSettings]);
 
-  const handleToggle = async (field: "ticketSalesEnabled" | "donationEnabled") => {
+  const handleToggle = async (
+    field: "ticketSalesEnabled" | "donationEnabled" | "showFundProgress"
+  ) => {
     if (!settings) return;
     const nextValue = !settings[field];
     const label =
-      field === "ticketSalesEnabled" ? "Cổng Đặt vé (DLTT)" : "Cổng Chỉ quyên góp (QG)";
-    const actionText = nextValue ? "MỞ LẠI" : "TẠM TẮT";
+      field === "ticketSalesEnabled"
+        ? "Cổng Đặt vé (DLTT)"
+        : field === "donationEnabled"
+        ? "Cổng Chỉ quyên góp (QG)"
+        : "Hiển thị Tổng quỹ thiện nguyện công khai";
+    const actionText = nextValue ? "BẬT" : "TẮT";
 
     if (
       !confirm(
@@ -174,8 +182,8 @@ export default function PaymentControlPanel() {
         </div>
       </div>
 
-      {/* 2 công tắc độc lập */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* 3 công tắc độc lập */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Công tắc 1: Đặt vé */}
         <div
           className={`flex items-center justify-between gap-4 p-4 rounded-xl border transition-colors ${
@@ -275,6 +283,57 @@ export default function PaymentControlPanel() {
               />
             )}
             {settings.donationEnabled ? "ĐANG BẬT" : "ĐANG TẮT"}
+          </button>
+        </div>
+
+        {/* Công tắc 3: Hiện tổng quỹ thiện nguyện công khai */}
+        <div
+          className={`flex items-center justify-between gap-4 p-4 rounded-xl border transition-colors ${
+            settings.showFundProgress
+              ? "bg-amber-50/70 border-amber-200"
+              : "bg-warm-cream/60 border-warm-sand"
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`p-2.5 rounded-xl shrink-0 ${
+                settings.showFundProgress
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-warm-sand/60 text-warm-brown"
+              }`}
+            >
+              <HeartHandshake size={20} />
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-warm-dark text-sm">3. Tổng quỹ công khai</p>
+              <p className="text-xs text-warm-brown">
+                {settings.showFundProgress
+                  ? "Đang hiện số tiền quỹ gửi Làng SOS trên trang chủ"
+                  : "Đang ẩn tổng tiền quỹ khỏi trang chủ"}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={savingField !== null}
+            onClick={() => handleToggle("showFundProgress")}
+            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-60 ${
+              settings.showFundProgress
+                ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                : "bg-gray-200 hover:bg-gray-300 text-gray-700"
+            }`}
+          >
+            {savingField === "showFundProgress" ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  settings.showFundProgress ? "bg-white" : "bg-gray-500"
+                }`}
+              />
+            )}
+            {settings.showFundProgress ? "ĐANG HIỆN" : "ĐANG ẨN"}
           </button>
         </div>
       </div>

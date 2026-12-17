@@ -10,7 +10,11 @@ export async function GET(req: Request) {
   try {
     const order = await prisma.order.findUnique({
       where: { orderCode: code.toUpperCase() },
-      include: { foodOrders: true }
+      include: {
+        foodOrders: {
+          orderBy: { createdAt: "desc" },
+        },
+      },
     });
 
     if (!order) return NextResponse.json({ message: "Mã vé không hợp lệ" }, { status: 404 });
@@ -25,12 +29,36 @@ export async function GET(req: Request) {
     }
 
     let claimedDrinks = 0;
-    order.foodOrders.forEach(fo => {
+    const drinkOrders: {
+      id: string;
+      tableNumber: string;
+      status: string;
+      items: { name: string; quantity: number; note?: string }[];
+      createdAt: Date;
+      orderedAt: Date | null;
+      deliveredAt: Date | null;
+    }[] = [];
+
+    order.foodOrders.forEach((fo) => {
       if (fo.status !== "CANCELLED") {
         try {
-          const items = JSON.parse(fo.items);
-          items.forEach((item: { quantity?: number }) => {
-            claimedDrinks += Number(item.quantity) || 0;
+          const parsedItems = JSON.parse(fo.items);
+          const safeItems: { name: string; quantity: number; note?: string }[] = [];
+          parsedItems.forEach((item: { name?: string; quantity?: number; note?: string }) => {
+            const qty = Number(item.quantity) || 0;
+            claimedDrinks += qty;
+            if (item.name && qty > 0) {
+              safeItems.push({ name: item.name, quantity: qty, note: item.note || "" });
+            }
+          });
+          drinkOrders.push({
+            id: fo.id,
+            tableNumber: fo.tableNumber,
+            status: fo.status,
+            items: safeItems,
+            createdAt: fo.createdAt,
+            orderedAt: fo.orderedAt,
+            deliveredAt: fo.deliveredAt,
           });
         } catch {}
       }
@@ -43,7 +71,8 @@ export async function GET(req: Request) {
       ticketQuantity: order.ticketQuantity,
       checkedInCount: order.checkedInCount,
       claimedDrinks,
-      availableFree
+      availableFree,
+      drinkOrders,
     });
   } catch (error) {
     return NextResponse.json({ message: "Lỗi máy chủ" }, { status: 500 });

@@ -8,6 +8,7 @@ export const DEFAULT_WAITLIST_URL = "https://forms.gle/nCMkQuNuYwyXXj388";
 export interface PublicSiteSettings {
   ticketSalesEnabled: boolean;
   donationEnabled: boolean;
+  showFundProgress: boolean;
   pausedNotice: string;
   waitlistUrl: string;
 }
@@ -26,6 +27,7 @@ export async function getSiteSettings(): Promise<AdminSiteSettings> {
     return {
       ticketSalesEnabled: existing.ticketSalesEnabled,
       donationEnabled: existing.donationEnabled,
+      showFundProgress: existing.showFundProgress,
       pausedNotice: existing.pausedNotice,
       waitlistUrl: existing.waitlistUrl,
       updatedByName: existing.updatedByName,
@@ -40,6 +42,7 @@ export async function getSiteSettings(): Promise<AdminSiteSettings> {
       id: "global",
       ticketSalesEnabled: false,
       donationEnabled: false,
+      showFundProgress: false,
       pausedNotice: DEFAULT_PAUSED_NOTICE,
       waitlistUrl: DEFAULT_WAITLIST_URL,
     },
@@ -48,6 +51,7 @@ export async function getSiteSettings(): Promise<AdminSiteSettings> {
   return {
     ticketSalesEnabled: created.ticketSalesEnabled,
     donationEnabled: created.donationEnabled,
+    showFundProgress: created.showFundProgress,
     pausedNotice: created.pausedNotice,
     waitlistUrl: created.waitlistUrl,
     updatedByName: created.updatedByName,
