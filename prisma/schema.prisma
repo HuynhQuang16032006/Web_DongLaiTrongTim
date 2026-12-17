@@ -72,3 +72,13 @@ model Admin {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @default(now()) @updatedAt
 }
+
+model SiteSetting {
+  id                 String   @id @default("global")
+  ticketSalesEnabled Boolean  @default(false)
+  donationEnabled    Boolean  @default(false)
+  pausedNotice       String   @default("Cổng đặt vé trực tuyến đang tạm đóng để hoàn tất khâu chuẩn bị. Quý khán giả vui lòng đăng ký giữ chỗ ưu tiên (0đ) để nhận thông báo mở bán sớm nhất!")
+  waitlistUrl        String   @default("https://forms.gle/nCMkQuNuYwyXXj388")
+  updatedByName      String?
+  updatedAt          DateTime @updatedAt
+}

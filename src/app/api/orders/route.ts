@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSiteSettings } from "@/lib/site-settings";
 import crypto from "crypto";
 
 const MAX_TICKETS = 120;
@@ -32,6 +33,28 @@ export async function POST(req: Request) {
     const qty = Number(ticketQuantity);
     const donation = Math.max(0, Math.floor(Number(donationAmount) || 0));
     const isDonationOnly = Number.isInteger(qty) && qty === 0;
+
+    // Kiểm tra công tắc Bật/Tắt cổng thanh toán từ Super Admin
+    const siteSettings = await getSiteSettings();
+    if (isDonationOnly && !siteSettings.donationEnabled) {
+      return NextResponse.json(
+        {
+          message:
+            "Cổng đóng góp trực tuyến hiện đang tạm đóng. Cảm ơn tấm lòng của bạn!",
+        },
+        { status: 403 }
+      );
+    }
+    if (!isDonationOnly && !siteSettings.ticketSalesEnabled) {
+      return NextResponse.json(
+        {
+          message:
+            siteSettings.pausedNotice ||
+            "Cổng đặt vé trực tuyến hiện đang tạm đóng. Vui lòng đăng ký giữ chỗ ưu tiên!",
+        },
+        { status: 403 }
+      );
+    }
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return NextResponse.json({ message: "Vui lòng nhập địa chỉ email hợp lệ" }, { status: 400 });

@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
+import PaymentControlPanel from "@/components/PaymentControlPanel";
 
 interface CheckinLog {
   id: string;
@@ -784,6 +785,9 @@ export default function AdminDashboard() {
             </button>
           </div>
         </div>
+
+        {/* Điều khiển Bật/Tắt cổng thanh toán — chỉ hiển thị với Super Admin */}
+        {isSuperAdmin && <PaymentControlPanel />}
 
         {/* Stats */}
         <div className={`grid grid-cols-1 ${isSuperAdmin ? "md:grid-cols-4" : "md:grid-cols-2"} gap-6`}>

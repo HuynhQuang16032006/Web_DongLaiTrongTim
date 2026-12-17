@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket, Heart, Loader2, Gift, MessageSquareHeart } from "lucide-react";
+import { Ticket, Heart, Loader2, Gift, MessageSquareHeart, Clock, ExternalLink } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 import PolicyQuickModal from "./PolicyQuickModal";
@@ -44,6 +44,54 @@ export default function TicketForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [activePolicyModal, setActivePolicyModal] = useState<PolicyModalKey | null>(null);
+  const [siteSettings, setSiteSettings] = useState<{
+    ticketSalesEnabled: boolean;
+    donationEnabled: boolean;
+    pausedNotice: string;
+    waitlistUrl: string;
+  } | null>(null);
+
+  // Tải trạng thái Bật/Tắt cổng thanh toán từ Super Admin
+  useEffect(() => {
+    let active = true;
+    fetch("/api/site-settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        const resolved = {
+          ticketSalesEnabled: Boolean(data?.ticketSalesEnabled),
+          donationEnabled: Boolean(data?.donationEnabled),
+          pausedNotice:
+            typeof data?.pausedNotice === "string" && data.pausedNotice.trim()
+              ? data.pausedNotice
+              : "Cổng đặt vé trực tuyến đang tạm đóng để hoàn tất khâu chuẩn bị. Quý khán giả vui lòng đăng ký giữ chỗ ưu tiên (0đ) để nhận thông báo mở bán sớm nhất!",
+          waitlistUrl:
+            typeof data?.waitlistUrl === "string"
+              ? data.waitlistUrl
+              : "https://forms.gle/nCMkQuNuYwyXXj388",
+        };
+        setSiteSettings(resolved);
+        // Nếu bán vé tạm tắt nhưng quyên góp vẫn mở -> tự động chuyển sang tab Quyên góp
+        if (!resolved.ticketSalesEnabled && resolved.donationEnabled) {
+          setMode("donation");
+        } else if (resolved.ticketSalesEnabled && !resolved.donationEnabled) {
+          setMode("ticket");
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setSiteSettings({
+          ticketSalesEnabled: false,
+          donationEnabled: false,
+          pausedNotice:
+            "Cổng đặt vé trực tuyến đang tạm đóng để hoàn tất khâu chuẩn bị. Quý khán giả vui lòng đăng ký giữ chỗ ưu tiên (0đ) để nhận thông báo mở bán sớm nhất!",
+          waitlistUrl: "https://forms.gle/nCMkQuNuYwyXXj388",
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Tự động khôi phục dữ liệu nháp khi khách quay lại từ trang chính sách / nút Back
   useEffect(() => {
@@ -201,6 +249,63 @@ export default function TicketForm() {
     }
   };
 
+  if (!siteSettings) {
+    return (
+      <div className="bg-white/80 backdrop-blur-sm p-8 md:p-12 rounded-2xl shadow-xl border border-warm-sand/50 flex flex-col items-center justify-center gap-3 min-h-[280px]">
+        <Loader2 className="animate-spin text-warm-orange w-7 h-7" />
+        <p className="text-sm text-warm-brown">Đang tải thông tin cổng đặt vé...</p>
+      </div>
+    );
+  }
+
+  const bothDisabled = !siteSettings.ticketSalesEnabled && !siteSettings.donationEnabled;
+  const currentTabDisabled = isDonationOnly
+    ? !siteSettings.donationEnabled
+    : !siteSettings.ticketSalesEnabled;
+
+  if (bothDisabled) {
+    return (
+      <div className="bg-white/90 backdrop-blur-sm p-6 md:p-10 rounded-2xl shadow-xl border border-warm-sand/60 text-center space-y-5">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300/70 text-amber-900 text-xs font-bold uppercase tracking-wider">
+          <Clock size={14} />
+          Sắp mở bán chính thức
+        </div>
+
+        <div className="space-y-2.5 max-w-xl mx-auto">
+          <h3 className="text-2xl sm:text-3xl font-playfair font-bold text-warm-dark">
+            Cổng thanh toán trực tuyến đang tạm đóng
+          </h3>
+          <p className="text-warm-brown text-sm sm:text-base leading-relaxed">
+            {siteSettings.pausedNotice}
+          </p>
+        </div>
+
+        {siteSettings.waitlistUrl && /^https?:\/\//i.test(siteSettings.waitlistUrl) && (
+          <div className="pt-2">
+            <a
+              href={siteSettings.waitlistUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-lg hover:shadow-xl transition-all text-sm sm:text-base w-full sm:w-auto"
+            >
+              <Ticket size={18} />
+              Đăng ký giữ chỗ ưu tiên (0đ)
+              <ExternalLink size={16} />
+            </a>
+          </div>
+        )}
+
+        <div className="pt-4 border-t border-warm-sand/60 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-warm-brown">
+          <span>Giới hạn 120 suất</span>
+          <span>•</span>
+          <span>89.000đ/vé (gồm 45k nước + 44k quỹ SOS Gò Vấp)</span>
+          <span>•</span>
+          <span>17h30 Thứ Bảy, 09/01/2027</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-white/80 backdrop-blur-sm p-5 md:p-8 rounded-2xl shadow-xl border border-warm-sand/50">
       {/* 2-Tab Switcher: Đặt vé tham dự vs Chỉ quyên góp */}
@@ -219,6 +324,11 @@ export default function TicketForm() {
         >
           <Ticket size={16} className="shrink-0" />
           <span>Đặt vé tham dự</span>
+          {!siteSettings.ticketSalesEnabled && (
+            <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
+              Sắp mở
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -234,8 +344,44 @@ export default function TicketForm() {
         >
           <Gift size={16} className="shrink-0" />
           <span>Chỉ quyên góp</span>
+          {!siteSettings.donationEnabled && (
+            <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded-full bg-black/15">
+              Tạm đóng
+            </span>
+          )}
         </button>
       </div>
+
+      {currentTabDisabled ? (
+        <div className="py-8 px-4 text-center space-y-5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold uppercase tracking-wider">
+            <Clock size={13} />
+            {isDonationOnly ? "Tạm đóng cổng quyên góp" : "Sắp mở bán vé chính thức"}
+          </div>
+          <p className="text-warm-brown text-sm sm:text-base max-w-lg mx-auto leading-relaxed">
+            {isDonationOnly
+              ? "Cổng đóng góp trực tuyến không kèm vé hiện đang tạm đóng. Bạn vẫn có thể ủng hộ quỹ bằng cách đặt vé tham dự đêm nhạc ở tab bên cạnh."
+              : siteSettings.pausedNotice}
+          </p>
+          {!isDonationOnly &&
+            siteSettings.waitlistUrl &&
+            /^https?:\/\//i.test(siteSettings.waitlistUrl) && (
+              <div>
+                <a
+                  href={siteSettings.waitlistUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-md transition-all text-sm"
+                >
+                  <Ticket size={17} />
+                  Đăng ký giữ chỗ ưu tiên (0đ)
+                  <ExternalLink size={15} />
+                </a>
+              </div>
+            )}
+        </div>
+      ) : (
+        <>
 
       <div className="text-center mb-7">
         <h3 className="text-2xl font-playfair font-bold text-warm-dark mb-1.5">
@@ -649,6 +795,8 @@ export default function TicketForm() {
           </button>
         </div>
       </form>
+        </>
+      )}
 
       <PolicyQuickModal
         activePolicy={activePolicyModal}
