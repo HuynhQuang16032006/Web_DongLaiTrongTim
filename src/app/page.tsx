@@ -1,32 +1,43 @@
 "use client";
 
 import TicketForm from "@/components/TicketForm";
+import {
+  usePublicWishes,
+  HeroDesktopFloatingWishes,
+  HeroMobileWishTicker,
+  WishesWallSection,
+} from "@/components/WishesShowcase";
 import Link from "next/link";
-import { Calendar, MapPin, Heart, Music, Users, Sparkles, ArrowDown, Ticket, Mail, Phone, ShieldCheck, FileText, HeartHandshake } from "lucide-react";
+import { Calendar, MapPin, Heart, Music, Users, Sparkles, ArrowDown, Ticket, Mail, Phone, ShieldCheck, FileText, HeartHandshake, MessageSquareHeart } from "lucide-react";
 import Image from "next/image";
 import { LEGAL_INFO } from "@/lib/legal-config";
 
 export default function Home() {
+  const { realWishes, displayPool } = usePublicWishes();
+
   const scrollToTicket = () => {
     document.getElementById("ticket-section")?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const scrollToWishes = () => {
+    document.getElementById("wishes-section")?.scrollIntoView({ behavior: "smooth" });
+  };
+
   return (
     <main className="flex-1 bg-warm-cream selection:bg-warm-orange selection:text-white">
-      {/* HERO SECTION */}
-      <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 z-0 bg-warm-dark">
-          <Image
-            src="/band-hero.png"
-            alt="Đọng Band Live"
-            fill
-            className="object-cover object-center scale-105 animate-[slow-zoom_20s_ease-in-out_infinite_alternate] opacity-60 mix-blend-screen"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-warm-dark via-transparent to-transparent z-10" />
+      {/* HERO SECTION — Nền trơn ấm áp + Các khung lời chúc rải 2 bên cánh */}
+      <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-warm-dark">
+        {/* Nền trơn chuyển sắc ấm áp (bỏ ảnh poster nền tránh đè chữ) */}
+        <div className="absolute inset-0 z-0 bg-gradient-to-b from-[#2A1410] via-[#3A1C16] to-warm-dark">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] h-[680px] rounded-full bg-warm-orange/15 blur-[130px] pointer-events-none" />
+          <div className="absolute top-[15%] left-[12%] w-[360px] h-[360px] rounded-full bg-amber-500/10 blur-[110px] pointer-events-none" />
+          <div className="absolute bottom-[10%] right-[12%] w-[380px] h-[380px] rounded-full bg-rose-900/20 blur-[120px] pointer-events-none" />
         </div>
 
-        <div className="relative z-20 container mx-auto px-4 text-center text-white mt-16 animate-in fade-in slide-in-from-bottom-8 duration-1000">
+        {/* 6 khung lời chúc kính mờ rải 2 bên cánh (Desktop) */}
+        <HeroDesktopFloatingWishes wishes={displayPool} />
+
+        <div className="relative z-20 container mx-auto px-4 max-w-3xl text-center text-white py-20 animate-in fade-in slide-in-from-bottom-8 duration-1000">
           <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/10 border border-white/20 text-warm-cream text-sm font-medium mb-8 backdrop-blur-md uppercase tracking-widest shadow-xl">
             <Sparkles size={16} className="text-warm-orange-light" />
             Show Âm Nhạc Gây Quỹ
@@ -34,19 +45,19 @@ export default function Home() {
           <h1 className="text-5xl sm:text-6xl md:text-8xl font-playfair font-bold mb-6 tracking-tight drop-shadow-2xl">
             Đọng Lại Trong Tim
           </h1>
-          <p className="text-lg sm:text-xl md:text-3xl font-light text-warm-cream/90 max-w-3xl mx-auto mb-10 drop-shadow-lg">
+          <p className="text-lg sm:text-xl md:text-3xl font-light text-warm-cream/90 max-w-2xl mx-auto mb-10 drop-shadow-lg">
             Nơi âm nhạc vang lên, tình yêu thương lan tỏa.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-warm-cream mb-10">
-            <div className="flex items-center gap-3 bg-warm-dark/40 border border-white/10 px-6 py-4 rounded-2xl backdrop-blur-md shadow-2xl hover:bg-warm-dark/60 transition-colors w-full sm:w-auto">
+            <div className="flex items-center gap-3 bg-white/[0.06] border border-white/15 px-6 py-4 rounded-2xl backdrop-blur-md shadow-2xl hover:bg-white/10 transition-colors w-full sm:w-auto">
               <Calendar className="text-warm-orange shrink-0" size={24} />
               <div className="text-left">
                 <p className="text-xs text-white/50 uppercase tracking-wider">Thời gian</p>
                 <p className="font-semibold text-base sm:text-lg">17h30 Thứ Bảy, 09/01/2027</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 bg-warm-dark/40 border border-white/10 px-6 py-4 rounded-2xl backdrop-blur-md shadow-2xl hover:bg-warm-dark/60 transition-colors w-full sm:w-auto">
+            <div className="flex items-center gap-3 bg-white/[0.06] border border-white/15 px-6 py-4 rounded-2xl backdrop-blur-md shadow-2xl hover:bg-white/10 transition-colors w-full sm:w-auto">
               <MapPin className="text-warm-orange shrink-0" size={24} />
               <div className="text-left">
                 <p className="text-xs text-white/50 uppercase tracking-wider">Địa điểm</p>
@@ -55,16 +66,34 @@ export default function Home() {
             </div>
           </div>
 
-          <button
-            onClick={scrollToTicket}
-            className="inline-flex items-center gap-3 px-8 py-4 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-[0_0_40px_rgba(212,123,74,0.4)] hover:shadow-[0_0_60px_rgba(139,90,51,0.6)] transition-all scale-100 hover:scale-105 w-full sm:w-auto justify-center"
-          >
-            <Ticket size={20} />
-            Đặt vé ngay
-          </button>
+          <div className="flex flex-col items-center gap-4">
+            <button
+              onClick={scrollToTicket}
+              className="inline-flex items-center gap-3 px-8 py-4 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full shadow-[0_0_40px_rgba(212,123,74,0.4)] hover:shadow-[0_0_60px_rgba(139,90,51,0.6)] transition-all scale-100 hover:scale-105 w-full sm:w-auto justify-center"
+            >
+              <Ticket size={20} />
+              Đặt vé ngay
+            </button>
+
+            <button
+              type="button"
+              onClick={scrollToWishes}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-amber-200/85 hover:text-amber-100 transition-colors cursor-pointer"
+            >
+              <MessageSquareHeart size={15} />
+              <span>
+                {realWishes.length > 0
+                  ? `Xem tất cả ${realWishes.length} lời chúc gửi Làng Trẻ em SOS Gò Vấp`
+                  : "Xem góc lời chúc gửi Làng Trẻ em SOS Gò Vấp"}
+              </span>
+            </button>
+          </div>
+
+          {/* Thẻ lời chúc gọn cho Mobile/Tablet */}
+          <HeroMobileWishTicker wishes={displayPool} />
         </div>
 
-        <button onClick={scrollToTicket} className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 animate-bounce text-white/50 hover:text-white transition-colors cursor-pointer">
+        <button onClick={scrollToTicket} className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 animate-bounce text-white/50 hover:text-white transition-colors cursor-pointer">
           <ArrowDown size={32} />
         </button>
       </section>
@@ -123,6 +152,13 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* GÓC LỜI CHÚC GỬI LÀNG TRẺ EM SOS GÒ VẤP (ngay phía trên phần Đặt vé) */}
+      <WishesWallSection
+        realWishes={realWishes}
+        displayPool={displayPool}
+        onScrollToTicket={scrollToTicket}
+      />
 
       {/* ĐẶT VÉ SECTION */}
       <section id="ticket-section" className="py-24 bg-warm-dark relative overflow-hidden">

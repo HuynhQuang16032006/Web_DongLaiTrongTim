@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket, Heart, Loader2, Gift } from "lucide-react";
+import { Ticket, Heart, Loader2, Gift, MessageSquareHeart } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 import PolicyQuickModal from "./PolicyQuickModal";
@@ -29,6 +29,7 @@ export default function TicketForm() {
   const router = useRouter();
   const [mode, setMode] = useState<FormMode>("ticket");
   const [anonymous, setAnonymous] = useState(false);
+  const [hideWishName, setHideWishName] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -36,6 +37,7 @@ export default function TicketForm() {
     quantity: 1,
     donation: 0,
     donationOnlyAmount: 44000,
+    wishMessage: "",
   });
   const [phoneError, setPhoneError] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -55,6 +57,9 @@ export default function TicketForm() {
         if (typeof parsed.anonymous === "boolean") {
           setAnonymous(parsed.anonymous);
         }
+        if (typeof parsed.hideWishName === "boolean") {
+          setHideWishName(parsed.hideWishName);
+        }
         setFormData({
           name: typeof parsed.name === "string" ? parsed.name : "",
           phone: typeof parsed.phone === "string" ? parsed.phone : "",
@@ -71,6 +76,7 @@ export default function TicketForm() {
             typeof parsed.donationOnlyAmount === "number" && parsed.donationOnlyAmount >= 0
               ? Math.floor(parsed.donationOnlyAmount)
               : 44000,
+          wishMessage: typeof parsed.wishMessage === "string" ? parsed.wishMessage.slice(0, 180) : "",
         });
         if (typeof parsed.agreedTerms === "boolean") {
           setAgreedTerms(parsed.agreedTerms);
@@ -90,18 +96,20 @@ export default function TicketForm() {
       const hasInput =
         mode !== "ticket" ||
         anonymous ||
+        hideWishName ||
         formData.name.trim() !== "" ||
         formData.phone.trim() !== "" ||
         formData.email.trim() !== "" ||
         formData.quantity !== 1 ||
         formData.donation > 0 ||
         formData.donationOnlyAmount !== 44000 ||
+        formData.wishMessage.trim() !== "" ||
         agreedTerms;
 
       if (hasInput) {
         sessionStorage.setItem(
           TICKET_DRAFT_STORAGE_KEY,
-          JSON.stringify({ ...formData, mode, anonymous, agreedTerms })
+          JSON.stringify({ ...formData, mode, anonymous, hideWishName, agreedTerms })
         );
       } else {
         sessionStorage.removeItem(TICKET_DRAFT_STORAGE_KEY);
@@ -109,7 +117,7 @@ export default function TicketForm() {
     } catch {
       // Bỏ qua nếu trình duyệt chặn storage
     }
-  }, [draftHydrated, formData, mode, anonymous, agreedTerms]);
+  }, [draftHydrated, formData, mode, anonymous, hideWishName, agreedTerms]);
 
   const openPolicyModal = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -172,6 +180,8 @@ export default function TicketForm() {
         donationAmount: isDonationOnly
           ? Number(formData.donationOnlyAmount || 0)
           : Number(formData.donation || 0),
+        wishMessage: formData.wishMessage.trim(),
+        hideWishName: isDonationOnly ? anonymous || hideWishName : hideWishName,
       });
 
       const { orderCode } = response.data;
@@ -509,6 +519,54 @@ export default function TicketForm() {
             </div>
           </div>
         )}
+
+        {/* Lời chúc gửi các em nhỏ Làng Trẻ em SOS Gò Vấp (Cả 2 tab) */}
+        <div className="space-y-2.5 pt-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="wish-message-input"
+              className="text-sm font-medium text-warm-dark flex items-center gap-1.5"
+            >
+              <MessageSquareHeart size={16} className="text-warm-orange shrink-0" />
+              <span>Lời chúc gửi các em nhỏ Làng SOS (tùy chọn)</span>
+            </label>
+            <span className="text-[11px] text-warm-brown/75 shrink-0">
+              {formData.wishMessage.length}/180
+            </span>
+          </div>
+          <textarea
+            id="wish-message-input"
+            rows={2}
+            maxLength={180}
+            className="w-full px-4 py-2.5 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all text-sm resize-none"
+            placeholder='Ví dụ: "Chúc các em một mùa Tết thật ấm áp, mạnh khỏe và luôn cười thật tươi nhé!"'
+            value={formData.wishMessage}
+            onChange={(e) =>
+              setFormData({ ...formData, wishMessage: e.target.value.slice(0, 180) })
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.stopPropagation();
+              }
+            }}
+          />
+          {!(isDonationOnly && anonymous) && (
+            <label className="inline-flex items-start gap-2 text-xs text-warm-brown cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={hideWishName}
+                onChange={(e) => setHideWishName(e.target.checked)}
+                className="w-3.5 h-3.5 mt-0.5 rounded border-warm-sand accent-warm-orange cursor-pointer shrink-0"
+              />
+              <span>
+                Ẩn tên của tôi trên Bảng Lời Chúc công khai{" "}
+                {!isDonationOnly && (
+                  <em className="text-warm-brown/80">(vé check-in vẫn giữ tên thật)</em>
+                )}
+              </span>
+            </label>
+          )}
+        </div>
 
         {/* Tổng kết & Xác nhận đồng ý điều khoản */}
         <div className="pt-4 border-t border-warm-sand space-y-5">

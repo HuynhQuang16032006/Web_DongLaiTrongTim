@@ -60,6 +60,9 @@ interface OrderRecord {
   status: string;
   checkedInCount: number;
   confirmedByName?: string | null;
+  wishMessage?: string | null;
+  hideWishName?: boolean;
+  isWishHidden?: boolean;
   createdAt?: string;
   checkinLogs?: CheckinLog[];
   foodOrders?: FoodOrderItem[];
@@ -223,6 +226,21 @@ export default function AdminDashboard() {
     }
   };
 
+  const toggleWishVisibility = async (order: OrderRecord) => {
+    try {
+      const nextHidden = !order.isWishHidden;
+      const res = await axios.patch(`/api/admin/orders/${order.id}/wish`, {
+        isWishHidden: nextHidden,
+      });
+      toast.success(
+        res.data?.message || (nextHidden ? "Đã ẩn lời chúc khỏi trang chủ" : "Đã hiện lại lời chúc")
+      );
+      fetchData(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Không thể cập nhật trạng thái lời chúc");
+    }
+  };
+
   const openResendModal = (order: OrderRecord) => {
     setResendOrder(order);
     setResendEmail(order.customerEmail);
@@ -276,6 +294,8 @@ export default function AdminDashboard() {
       "Đã check-in",
       "Chi tiết người check-in",
       "Gọi món",
+      "Lời chúc gửi Làng SOS",
+      "Ẩn tên lời chúc",
       "Thời gian đặt",
     ];
 
@@ -352,6 +372,8 @@ export default function AdminDashboard() {
         `${order.checkedInCount}/${order.ticketQuantity}`,
         checkinSummary,
         foodSummary,
+        order.wishMessage || "",
+        order.wishMessage ? (order.hideWishName ? "Ẩn danh" : "Hiện tên") : "",
         order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "",
       ].map(csvEscape);
     });
@@ -937,7 +959,31 @@ export default function AdminDashboard() {
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-warm-cream/30 transition-colors">
                     <td className="p-4 font-mono font-medium text-warm-dark">{order.orderCode}</td>
-                    <td className="p-4 font-medium text-warm-dark">{order.customerName}</td>
+                    <td className="p-4 font-medium text-warm-dark max-w-[260px] whitespace-normal">
+                      <div>{order.customerName}</div>
+                      {order.wishMessage && (
+                        <div className="mt-1.5 p-2 rounded-lg bg-amber-50/80 border border-amber-200/70 text-[11px] leading-snug text-warm-brown space-y-1">
+                          <p className={order.isWishHidden ? "line-through opacity-60 italic" : "italic"}>
+                            &ldquo;{order.wishMessage}&rdquo;
+                          </p>
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[10px] text-amber-900/75">
+                              {order.hideWishName ? "Ẩn danh" : "Hiện tên"}
+                              {order.isWishHidden ? " • Đã ẩn khỏi web" : ""}
+                            </span>
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => toggleWishVisibility(order)}
+                                className="text-[10px] font-semibold underline text-warm-orange hover:text-warm-dark"
+                              >
+                                {order.isWishHidden ? "Hiện lại" : "Ẩn lời chúc"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </td>
                     <td className="p-4">
                       <div className="text-warm-dark">{order.customerPhone || "—"}</div>
                       <div className="text-warm-brown text-xs">{order.customerEmail}</div>

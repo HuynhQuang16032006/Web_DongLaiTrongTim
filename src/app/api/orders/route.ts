@@ -10,11 +10,25 @@ const PENDING_EXPIRY_MS = 10 * 60 * 1000; // 10 phút
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { customerName, customerPhone, customerEmail, ticketQuantity, donationAmount } = body;
+    const {
+      customerName,
+      customerPhone,
+      customerEmail,
+      ticketQuantity,
+      donationAmount,
+      wishMessage,
+      hideWishName,
+    } = body;
 
     const cleanName = typeof customerName === "string" ? customerName.trim() : "";
     const cleanPhone = typeof customerPhone === "string" ? customerPhone.trim() : "";
     const cleanEmail = typeof customerEmail === "string" ? customerEmail.trim() : "";
+    const cleanWish =
+      typeof wishMessage === "string"
+        ? wishMessage.replace(/\s+/g, " ").trim().slice(0, 180)
+        : "";
+    const normalizedWish = cleanWish.length > 0 ? cleanWish : null;
+    const shouldHideWishName = Boolean(hideWishName);
     const qty = Number(ticketQuantity);
     const donation = Math.max(0, Math.floor(Number(donationAmount) || 0));
     const isDonationOnly = Number.isInteger(qty) && qty === 0;
@@ -56,6 +70,8 @@ export async function POST(req: Request) {
           ticketPrice: 0,
           donationAmount: donation,
           totalAmount: donation,
+          wishMessage: normalizedWish,
+          hideWishName: shouldHideWishName || donorName === "Nhà hảo tâm ẩn danh",
         },
       });
 
@@ -121,6 +137,8 @@ export async function POST(req: Request) {
           ticketPrice: TICKET_PRICE,
           donationAmount: donation,
           totalAmount,
+          wishMessage: normalizedWish,
+          hideWishName: shouldHideWishName,
         },
       });
 

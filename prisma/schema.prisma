@@ -25,6 +25,9 @@ model Order {
   checkedInCount  Int          @default(0) // Số lượng khách đã đến
   confirmedByName String?      // Tên Admin xác nhận tiền thủ công (nếu có)
   confirmedAt     DateTime?
+  wishMessage     String?      // Lời chúc gửi các em nhỏ Làng Trẻ em SOS Gò Vấp (tối đa 180 ký tự)
+  hideWishName    Boolean      @default(false) // Ẩn tên trên Bảng Lời Chúc công khai
+  isWishHidden    Boolean      @default(false) // Admin ẩn lời chúc khỏi trang chủ nếu cần
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   foodOrders      FoodOrder[]
