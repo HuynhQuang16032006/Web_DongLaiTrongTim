@@ -166,7 +166,7 @@ export default function Home() {
                     <div>
                       <p className="font-semibold text-warm-orange-light">Đóng góp Quỹ thiện nguyện</p>
                       <p className="text-xs text-warm-cream/75">
-                        Cùng 100% khoản quyên góp thêm (dự kiến trao tặng Làng Trẻ em SOS Gò Vấp)
+                        Cùng 100% khoản quyên góp thêm (trao tặng Làng Trẻ em SOS Gò Vấp)
                       </p>
                     </div>
                     <span className="font-bold text-warm-orange-light shrink-0">44.000đ</span>
@@ -254,7 +254,22 @@ export default function Home() {
                   </svg>
                 </a>
               </div>
-              {/* Vị trí gắn biểu tượng "Đã thông báo Bộ Công Thương" sau khi online.gov.vn duyệt */}
+              {/* Biểu tượng "Đã thông báo Bộ Công Thương" chính thức (online.gov.vn đã xác nhận 17/12/2026) */}
+              <div className="mt-5">
+                <a
+                  href="https://online.gov.vn/nen-tang/6dfd3ca3-41ae-4a1c-bd37-c423ff7f2b3f"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Đã xác nhận với Bộ Công Thương"
+                  className="inline-block transition-opacity hover:opacity-90"
+                >
+                  <img
+                    src="/Logo_XacNhan_Platform.png"
+                    alt="Đã thông báo Bộ Công Thương"
+                    className="h-12 w-auto"
+                  />
+                </a>
+              </div>
             </div>
 
             {/* Cột 2: Chính sách & Quy định bắt buộc */}

@@ -23,10 +23,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Ignored" }, { status: 200 });
     }
 
-    // 3. Trích xuất mã đơn hàng từ nội dung chuyển khoản (Ví dụ: DLTTABC123)
-    // Dùng Regex để tìm mã bắt đầu bằng DLTT và theo sau là 6 ký tự
+    // 3. Trích xuất mã đơn hàng từ nội dung chuyển khoản (Ví dụ: DLTTABC123 hoặc QGABC123)
+    // Dùng Regex để tìm mã bắt đầu bằng DLTT (vé) hoặc QG (chỉ quyên góp) và theo sau là 6 ký tự
     const contentText = typeof content === "string" ? content : "";
-    const orderCodeMatch = contentText.match(/DLTT[a-zA-Z0-9]{6}/i);
+    const orderCodeMatch = contentText.match(/(?:DLTT|QG)[a-zA-Z0-9]{6}/i);
     if (!orderCodeMatch) {
       return NextResponse.json({ message: "Không tìm thấy mã đơn hàng trong nội dung" }, { status: 200 });
     }

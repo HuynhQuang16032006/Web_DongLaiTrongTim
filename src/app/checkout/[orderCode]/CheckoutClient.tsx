@@ -59,6 +59,7 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
   const accNo = "6070607062006";
   const accName = "HUYNH NHAT QUANG";
   const amount = order.totalAmount;
+  const isDonationOnly = order.ticketQuantity === 0;
   const qrUrl = `https://img.vietqr.io/image/MB-${accNo}-compact2.png?amount=${amount}&addInfo=${order.orderCode}&accountName=${encodeURIComponent(accName)}`;
   const qrDownloadApiUrl = `/api/orders/${order.orderCode}/qr`;
 
@@ -179,25 +180,50 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           <CheckCircle2 size={36} />
         </div>
         <h2 className="text-3xl font-playfair font-bold text-warm-dark mb-2">
-          Thanh toán thành công!
+          {isDonationOnly ? "Cảm ơn tấm lòng vàng của bạn!" : "Thanh toán thành công!"}
         </h2>
         <p className="text-warm-brown text-sm md:text-base mb-6 max-w-lg">
-          Cảm ơn <strong>{order.customerName}</strong> ({order.ticketQuantity} vé • Mã{" "}
-          <span className="font-mono font-semibold text-warm-dark">{order.orderCode}</span>). Vé điện tử đã
-          được gửi đến email của bạn — bạn hãy lưu ảnh vé bên dưới về Album ảnh để check-in và gọi nước tại đêm nhạc!
+          {isDonationOnly ? (
+            <>
+              Cảm ơn <strong>{order.customerName}</strong> đã đóng góp{" "}
+              <strong>{new Intl.NumberFormat("vi-VN").format(order.totalAmount)}đ</strong> (Mã{" "}
+              <span className="font-mono font-semibold text-warm-dark">{order.orderCode}</span>) gửi trọn về{" "}
+              <strong>Làng Trẻ em SOS Gò Vấp</strong>. Thiệp Tri Ân điện tử đã được gửi đến email của bạn — bạn có thể lưu ảnh bên dưới làm kỷ niệm nhé!
+            </>
+          ) : (
+            <>
+              Cảm ơn <strong>{order.customerName}</strong> ({order.ticketQuantity} vé • Mã{" "}
+              <span className="font-mono font-semibold text-warm-dark">{order.orderCode}</span>). Vé điện tử đã
+              được gửi đến email của bạn — bạn hãy lưu ảnh vé bên dưới về Album ảnh để check-in và gọi nước tại đêm nhạc!
+            </>
+          )}
         </p>
 
-        {/* Ảnh vé điện tử thật (Phôi vé + Tên + QR) */}
-        <div className="w-full max-w-2xl mb-3 rounded-2xl overflow-hidden border border-warm-sand bg-warm-cream/40 shadow-md p-2 relative">
+        {/* Ảnh vé điện tử thật hoặc Thiệp Tri Ân đóng góp */}
+        <div
+          className={`w-full ${
+            isDonationOnly ? "max-w-md" : "max-w-2xl"
+          } mb-3 rounded-2xl overflow-hidden border border-warm-sand bg-warm-cream/40 shadow-md p-2 relative`}
+        >
           {!ticketImgLoaded && (
-            <div className="aspect-[2/1] w-full flex flex-col items-center justify-center gap-2 text-warm-brown">
+            <div
+              className={`${
+                isDonationOnly ? "aspect-[4/5]" : "aspect-[2/1]"
+              } w-full flex flex-col items-center justify-center gap-2 text-warm-brown`}
+            >
               <Loader2 size={28} className="animate-spin text-warm-orange" />
-              <span className="text-sm">Đang tạo ảnh vé của bạn...</span>
+              <span className="text-sm">
+                {isDonationOnly ? "Đang tạo Thiệp Tri Ân của bạn..." : "Đang tạo ảnh vé của bạn..."}
+              </span>
             </div>
           )}
           <img
             src={ticketUrl}
-            alt={`Vé tham dự Đọng Lại Trong Tim - ${order.orderCode}`}
+            alt={
+              isDonationOnly
+                ? `Thiệp Tri Ân Đọng Lại Trong Tim 2027 - ${order.orderCode}`
+                : `Vé tham dự Đọng Lại Trong Tim - ${order.orderCode}`
+            }
             onLoad={() => setTicketImgLoaded(true)}
             className={`w-full h-auto rounded-xl transition-opacity duration-300 ${
               ticketImgLoaded ? "opacity-100" : "opacity-0 absolute inset-0"
@@ -206,7 +232,16 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
         </div>
 
         <p className="text-xs text-warm-brown/80 mb-6">
-          Mẹo trên iPhone: Bạn có thể bấm nút bên dưới rồi chọn <strong>&quot;Lưu hình ảnh&quot;</strong>, hoặc nhấn giữ trực tiếp lên ảnh vé → <strong>Lưu vào Ảnh</strong>.
+          {isDonationOnly ? (
+            <>
+              <em>Chứng nhận ghi nhận đóng góp thiện nguyện (không có giá trị thay thế vé vào cửa).</em>{" "}
+              Bấm nút bên dưới để lưu Thiệp Tri Ân về Album ảnh.
+            </>
+          ) : (
+            <>
+              Mẹo trên iPhone: Bạn có thể bấm nút bên dưới rồi chọn <strong>&quot;Lưu hình ảnh&quot;</strong>, hoặc nhấn giữ trực tiếp lên ảnh vé → <strong>Lưu vào Ảnh</strong>.
+            </>
+          )}
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
@@ -216,16 +251,28 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
             onClick={() =>
               saveImageToDevice({
                 fetchUrl: ticketUrl,
-                filename: `ve-dong-lai-trong-tim-${order.orderCode}.png`,
-                shareTitle: `Vé Đọng Lại Trong Tim - ${order.orderCode}`,
-                successToast: "Vé điện tử đã được tải về máy! Hãy kiểm tra trong Album ảnh hoặc Tải xuống.",
+                filename: isDonationOnly
+                  ? `thiep-tri-an-dong-lai-trong-tim-${order.orderCode}.png`
+                  : `ve-dong-lai-trong-tim-${order.orderCode}.png`,
+                shareTitle: isDonationOnly
+                  ? `Thiệp Tri Ân Đọng Lại Trong Tim 2027 - ${order.orderCode}`
+                  : `Vé Đọng Lại Trong Tim - ${order.orderCode}`,
+                successToast: isDonationOnly
+                  ? "Thiệp Tri Ân đã được tải về máy! Cảm ơn tấm lòng của bạn."
+                  : "Vé điện tử đã được tải về máy! Hãy kiểm tra trong Album ảnh hoặc Tải xuống.",
                 setBusy: setSavingTicket,
               })
             }
             className="w-full sm:w-auto px-7 py-3.5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-md disabled:opacity-60"
           >
             {savingTicket ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
-            {savingTicket ? "Đang lưu ảnh vé..." : "Lưu ảnh vé về Album"}
+            {savingTicket
+              ? isDonationOnly
+                ? "Đang lưu Thiệp..."
+                : "Đang lưu ảnh vé..."
+              : isDonationOnly
+              ? "Lưu Thiệp Tri Ân về Album"
+              : "Lưu ảnh vé về Album"}
           </button>
           <button
             type="button"
@@ -246,19 +293,20 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           <XCircle size={40} />
         </div>
         <h2 className="text-3xl font-playfair font-bold text-warm-dark mb-3">
-          Mã thanh toán đã hết hạn
+          {isDonationOnly ? "Mã quyên góp đã hết hạn" : "Mã thanh toán đã hết hạn"}
         </h2>
         <p className="text-warm-brown mb-6 max-w-md text-sm sm:text-base">
-          Thời gian giữ vé (10 phút) đã kết thúc. Nếu bạn chưa chuyển khoản, vui lòng quay lại trang chủ
-          và đặt lại vé mới.
+          {isDonationOnly
+            ? "Phiên chuyển khoản (10 phút) đã kết thúc. Nếu bạn chưa chuyển khoản, vui lòng quay lại trang chủ để tạo mã mới."
+            : "Thời gian giữ vé (10 phút) đã kết thúc. Nếu bạn chưa chuyển khoản, vui lòng quay lại trang chủ và đặt lại vé mới."}
         </p>
 
         <div className="w-full max-w-md bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-7 text-left space-y-2.5">
           <p className="text-xs sm:text-sm text-amber-950 leading-relaxed">
             <strong>Đã lỡ chuyển khoản sau khi hết giờ?</strong> Đừng lo lắng — hãy nhắn ngay cho BTC kèm
-            ảnh biên lai và mã đơn{" "}
+            ảnh biên lai và mã{" "}
             <span className="font-mono font-bold text-warm-orange">{order.orderCode}</span> để được xác
-            nhận gửi vé thủ công ngay lập tức:
+            nhận gửi {isDonationOnly ? "Thiệp Tri Ân" : "vé"} thủ công ngay lập tức:
           </p>
           <div className="flex items-center gap-2 flex-wrap">
             <a
@@ -301,7 +349,9 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
             <Loader2 size={16} className="animate-spin" />
             Đang chờ thanh toán...
           </div>
-          <h1 className="text-3xl font-playfair font-bold mb-2">Thanh toán đơn hàng</h1>
+          <h1 className="text-3xl font-playfair font-bold mb-2">
+            {isDonationOnly ? "Chuyển khoản quyên góp" : "Thanh toán đơn hàng"}
+          </h1>
           <p className="text-warm-cream/70 mb-7 text-sm sm:text-base">
             Mở App Ngân hàng và quét mã QR (hoặc lưu ảnh QR về máy rồi tải lên trong App Ngân hàng). Hệ
             thống tự động duyệt trong vài giây sau khi nhận tiền.
@@ -310,7 +360,9 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           <div className="space-y-4">
             <div>
               <p className="text-xs sm:text-sm text-warm-cream/60 mb-1">
-                Mã đơn hàng / Nội dung chuyển khoản
+                {isDonationOnly
+                  ? "Mã ghi nhận / Nội dung chuyển khoản"
+                  : "Mã đơn hàng / Nội dung chuyển khoản"}
               </p>
               <div className="flex items-center justify-between bg-white/5 p-3.5 rounded-xl border border-white/10 overflow-hidden gap-2">
                 <span className="font-mono text-xl font-bold tracking-wider truncate">
@@ -354,7 +406,7 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
 
         <p className="mt-8 text-xs text-warm-cream/55">
           Lưu ý: Giữ đúng <strong>Nội dung chuyển khoản ({order.orderCode})</strong> và số tiền để hệ
-          thống tự động xuất vé ngay lập tức.
+          thống tự động xuất {isDonationOnly ? "Thiệp Tri Ân" : "vé"} ngay lập tức.
         </p>
       </div>
 

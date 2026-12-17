@@ -14,6 +14,12 @@ export async function GET(req: Request) {
     });
 
     if (!order) return NextResponse.json({ message: "Mã vé không hợp lệ" }, { status: 404 });
+    if (order.ticketQuantity === 0) {
+      return NextResponse.json(
+        { message: `Mã ${order.orderCode} là đóng góp thiện nguyện (không kèm phần nước uống).` },
+        { status: 400 }
+      );
+    }
     if (order.status === "PENDING" || order.status === "EXPIRED" || order.status === "CANCELLED") {
       return NextResponse.json({ message: "Vé chưa thanh toán hoặc chưa hợp lệ" }, { status: 400 });
     }
@@ -83,6 +89,13 @@ export async function POST(req: Request) {
 
       if (!order) {
         return { error: "Không tìm thấy mã vé này", status: 404 as const };
+      }
+
+      if (order.ticketQuantity === 0) {
+        return {
+          error: `Mã ${order.orderCode} là đóng góp thiện nguyện (không kèm phần nước uống).`,
+          status: 400 as const,
+        };
       }
 
       if (order.status !== "PAID" && order.status !== "CHECKED_IN") {

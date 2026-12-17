@@ -29,7 +29,10 @@ export async function GET(req: Request) {
   if (searchParams.get("all") === "1") {
     try {
       const paidOrders = await prisma.order.findMany({
-        where: { status: { in: ["PAID", "CHECKED_IN"] } },
+        where: {
+          status: { in: ["PAID", "CHECKED_IN"] },
+          ticketQuantity: { gt: 0 },
+        },
         orderBy: { createdAt: "desc" },
         include: {
           checkinLogs: {
@@ -77,6 +80,12 @@ export async function GET(req: Request) {
         },
       });
       if (!order) return NextResponse.json({ message: "Không tìm thấy vé" }, { status: 404 });
+      if (order.ticketQuantity === 0) {
+        return NextResponse.json(
+          { message: `Mã ${order.orderCode} là đóng góp thiện nguyện (không kèm vé vào cửa), không thể check-in.` },
+          { status: 400 }
+        );
+      }
       if (order.status === "PENDING" || order.status === "EXPIRED" || order.status === "CANCELLED") {
         return NextResponse.json(
           { message: `Vé chưa thanh toán hoặc đã huỷ (${order.status})` },
@@ -102,7 +111,10 @@ export async function GET(req: Request) {
     const digitsQuery = trimmed.replace(/\D/g, "");
 
     const paidOrders = await prisma.order.findMany({
-      where: { status: { in: ["PAID", "CHECKED_IN"] } },
+      where: {
+        status: { in: ["PAID", "CHECKED_IN"] },
+        ticketQuantity: { gt: 0 },
+      },
       orderBy: { createdAt: "desc" },
       include: {
         checkinLogs: {
@@ -159,6 +171,13 @@ export async function POST(req: Request) {
 
       if (!order) {
         return { error: "Không tìm thấy vé", status: 404 as const };
+      }
+
+      if (order.ticketQuantity === 0) {
+        return {
+          error: `Mã ${order.orderCode} là đóng góp thiện nguyện (không kèm vé vào cửa), không thể check-in.`,
+          status: 400 as const,
+        };
       }
 
       if (order.status === "PENDING" || order.status === "EXPIRED") {

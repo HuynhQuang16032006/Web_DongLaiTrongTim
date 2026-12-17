@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket, Heart, Loader2 } from "lucide-react";
+import { Ticket, Heart, Loader2, Gift } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 import PolicyQuickModal from "./PolicyQuickModal";
@@ -16,14 +16,26 @@ const DONATION_PRESETS = [
   { label: "+200k", amount: 200000 },
 ];
 
+const DONATION_ONLY_PRESETS = [
+  { label: "44k", sub: "1 phần quà", amount: 44000 },
+  { label: "89k", sub: "1 suất thương", amount: 89000 },
+  { label: "100k", sub: "Góp Xuân", amount: 100000 },
+  { label: "200k", sub: "Tấm lòng vàng", amount: 200000 },
+];
+
+type FormMode = "ticket" | "donation";
+
 export default function TicketForm() {
   const router = useRouter();
+  const [mode, setMode] = useState<FormMode>("ticket");
+  const [anonymous, setAnonymous] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
     email: "",
     quantity: 1,
     donation: 0,
+    donationOnlyAmount: 44000,
   });
   const [phoneError, setPhoneError] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -37,6 +49,12 @@ export default function TicketForm() {
       const raw = sessionStorage.getItem(TICKET_DRAFT_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        if (parsed.mode === "ticket" || parsed.mode === "donation") {
+          setMode(parsed.mode);
+        }
+        if (typeof parsed.anonymous === "boolean") {
+          setAnonymous(parsed.anonymous);
+        }
         setFormData({
           name: typeof parsed.name === "string" ? parsed.name : "",
           phone: typeof parsed.phone === "string" ? parsed.phone : "",
@@ -49,6 +67,10 @@ export default function TicketForm() {
             typeof parsed.donation === "number" && parsed.donation >= 0
               ? Math.floor(parsed.donation)
               : 0,
+          donationOnlyAmount:
+            typeof parsed.donationOnlyAmount === "number" && parsed.donationOnlyAmount >= 0
+              ? Math.floor(parsed.donationOnlyAmount)
+              : 44000,
         });
         if (typeof parsed.agreedTerms === "boolean") {
           setAgreedTerms(parsed.agreedTerms);
@@ -66,17 +88,20 @@ export default function TicketForm() {
     if (!draftHydrated) return;
     try {
       const hasInput =
+        mode !== "ticket" ||
+        anonymous ||
         formData.name.trim() !== "" ||
         formData.phone.trim() !== "" ||
         formData.email.trim() !== "" ||
         formData.quantity !== 1 ||
         formData.donation > 0 ||
+        formData.donationOnlyAmount !== 44000 ||
         agreedTerms;
 
       if (hasInput) {
         sessionStorage.setItem(
           TICKET_DRAFT_STORAGE_KEY,
-          JSON.stringify({ ...formData, agreedTerms })
+          JSON.stringify({ ...formData, mode, anonymous, agreedTerms })
         );
       } else {
         sessionStorage.removeItem(TICKET_DRAFT_STORAGE_KEY);
@@ -84,7 +109,7 @@ export default function TicketForm() {
     } catch {
       // Bỏ qua nếu trình duyệt chặn storage
     }
-  }, [draftHydrated, formData, agreedTerms]);
+  }, [draftHydrated, formData, mode, anonymous, agreedTerms]);
 
   const openPolicyModal = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -98,20 +123,35 @@ export default function TicketForm() {
   };
 
   const ticketPrice = 89000;
-  const totalAmount = formData.quantity * ticketPrice + Number(formData.donation || 0);
+  const isDonationOnly = mode === "donation";
+  const totalAmount = isDonationOnly
+    ? Number(formData.donationOnlyAmount || 0)
+    : formData.quantity * ticketPrice + Number(formData.donation || 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const cleanName = formData.name.trim();
+    const cleanName = isDonationOnly && anonymous ? "Nhà hảo tâm ẩn danh" : formData.name.trim();
     const cleanPhone = formData.phone.trim();
     const cleanEmail = formData.email.trim();
     const phoneDigits = cleanPhone.replace(/\D/g, "");
 
-    if (phoneDigits.length < 10) {
+    if (!isDonationOnly && phoneDigits.length < 10) {
       const msg = "Số điện thoại phải có tối thiểu 10 chữ số.";
       setPhoneError(msg);
       toast.error(msg);
+      return;
+    }
+
+    if (isDonationOnly && cleanPhone && phoneDigits.length < 10) {
+      const msg = "Số điện thoại không hợp lệ (cần tối thiểu 10 chữ số hoặc bỏ trống).";
+      setPhoneError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (isDonationOnly && Number(formData.donationOnlyAmount || 0) < 10000) {
+      toast.error("Số tiền quyên góp tối thiểu là 10.000đ.");
       return;
     }
 
@@ -128,8 +168,10 @@ export default function TicketForm() {
         customerName: cleanName,
         customerPhone: cleanPhone,
         customerEmail: cleanEmail,
-        ticketQuantity: formData.quantity,
-        donationAmount: Number(formData.donation || 0),
+        ticketQuantity: isDonationOnly ? 0 : formData.quantity,
+        donationAmount: isDonationOnly
+          ? Number(formData.donationOnlyAmount || 0)
+          : Number(formData.donation || 0),
       });
 
       const { orderCode } = response.data;
@@ -151,22 +193,82 @@ export default function TicketForm() {
 
   return (
     <div className="bg-white/80 backdrop-blur-sm p-5 md:p-8 rounded-2xl shadow-xl border border-warm-sand/50">
-      <div className="text-center mb-8">
-        <h3 className="text-2xl font-playfair font-bold text-warm-dark mb-2">Đặt Vé Tham Gia</h3>
-        <p className="text-warm-brown text-sm">Cùng chung tay tạo nên những điều ý nghĩa</p>
+      {/* 2-Tab Switcher: Đặt vé tham dự vs Chỉ quyên góp */}
+      <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-warm-cream rounded-2xl border border-warm-sand mb-6">
+        <button
+          type="button"
+          onClick={() => {
+            setMode("ticket");
+            setPhoneError("");
+          }}
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+            !isDonationOnly
+              ? "bg-warm-orange text-white shadow-sm"
+              : "text-warm-brown hover:text-warm-dark hover:bg-white/60"
+          }`}
+        >
+          <Ticket size={16} className="shrink-0" />
+          <span>Đặt vé tham dự</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode("donation");
+            setPhoneError("");
+          }}
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+            isDonationOnly
+              ? "bg-[#991B1B] text-white shadow-sm"
+              : "text-warm-brown hover:text-warm-dark hover:bg-white/60"
+          }`}
+        >
+          <Gift size={16} className="shrink-0" />
+          <span>Chỉ quyên góp</span>
+        </button>
+      </div>
+
+      <div className="text-center mb-7">
+        <h3 className="text-2xl font-playfair font-bold text-warm-dark mb-1.5">
+          {isDonationOnly ? "Gửi Quà Tết Tùy Tâm" : "Đặt Vé Tham Gia"}
+        </h3>
+        <p className="text-warm-brown text-sm">
+          {isDonationOnly
+            ? "Không thể tham dự trực tiếp? Bạn vẫn có thể gửi trọn tấm lòng về Làng Trẻ em SOS Gò Vấp"
+            : "Cùng chung tay tạo nên những điều ý nghĩa"}
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="space-y-6">
         {/* Thông tin cá nhân */}
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-warm-dark mb-1">Họ và tên</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-warm-dark">
+                {isDonationOnly ? "Tên hiển thị trên Thiệp Tri Ân" : "Họ và tên"}
+              </label>
+              {isDonationOnly && (
+                <label className="inline-flex items-center gap-1.5 text-xs text-warm-brown cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={anonymous}
+                    onChange={(e) => setAnonymous(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded border-warm-sand accent-[#991B1B] cursor-pointer"
+                  />
+                  Quyên góp ẩn danh
+                </label>
+              )}
+            </div>
             <input
-              required
+              required={!isDonationOnly || !anonymous}
+              disabled={isDonationOnly && anonymous}
               type="text"
-              className="w-full px-4 py-3 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
-              placeholder="Ví dụ: Nguyễn Văn A"
-              value={formData.name}
+              className="w-full px-4 py-3 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all disabled:opacity-70 disabled:bg-warm-sand/30"
+              placeholder={
+                isDonationOnly && anonymous
+                  ? "Nhà hảo tâm ẩn danh"
+                  : "Ví dụ: Nguyễn Văn A"
+              }
+              value={isDonationOnly && anonymous ? "Nhà hảo tâm ẩn danh" : formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             />
           </div>
@@ -174,13 +276,15 @@ export default function TicketForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-warm-dark mb-1">
-                Số điện thoại (tối thiểu 10 số)
+                {isDonationOnly
+                  ? "Số điện thoại (tùy chọn)"
+                  : "Số điện thoại (tối thiểu 10 số)"}
               </label>
               <input
-                required
+                required={!isDonationOnly}
                 type="tel"
                 inputMode="numeric"
-                minLength={10}
+                minLength={isDonationOnly ? undefined : 10}
                 className={`w-full px-4 py-3 rounded-xl border bg-warm-cream/50 focus:outline-none focus:ring-2 transition-all ${
                   phoneError
                     ? "border-red-400 focus:ring-red-300"
@@ -191,7 +295,7 @@ export default function TicketForm() {
                 onChange={(e) => {
                   const val = e.target.value;
                   setFormData({ ...formData, phone: val });
-                  if (phoneError && val.replace(/\D/g, "").length >= 10) {
+                  if (phoneError && (val.trim() === "" || val.replace(/\D/g, "").length >= 10)) {
                     setPhoneError("");
                   }
                 }}
@@ -200,7 +304,7 @@ export default function TicketForm() {
             </div>
             <div>
               <label className="block text-sm font-medium text-warm-dark mb-1">
-                Email (để nhận vé)
+                {isDonationOnly ? "Email (để nhận Thiệp Tri Ân)" : "Email (để nhận vé)"}
               </label>
               <input
                 required
@@ -216,126 +320,202 @@ export default function TicketForm() {
 
         <hr className="border-warm-sand" />
 
-        {/* Thông tin vé & Quyên góp */}
-        <div className="space-y-6">
-          <div className="flex items-center justify-between p-4 bg-warm-cream rounded-xl border border-warm-sand">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-warm-orange/10 flex items-center justify-center text-warm-orange">
-                <Ticket size={20} />
-              </div>
-              <div>
-                <p className="font-semibold text-warm-dark">Vé Sự Kiện</p>
-                <p className="text-sm text-warm-brown">89.000đ / vé</p>
-                <p className="text-[11px] text-warm-brown/80">Gồm 45.000đ nước + 44.000đ thiện nguyện</p>
-              </div>
+        {/* Nội dung theo Tab */}
+        {isDonationOnly ? (
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-950 leading-relaxed">
+              <p className="font-semibold text-[#991B1B] mb-1 flex items-center gap-1.5">
+                <Heart size={15} className="text-[#991B1B] shrink-0" />
+                100% gửi trọn đến Làng Trẻ em SOS Gò Vấp
+              </p>
+              <p>
+                Khoản đóng góp đi thẳng vào tài khoản thiện nguyện riêng <strong>MB Bank 6070607062006</strong> (0% khấu trừ chi phí tổ chức). Sau khi chuyển khoản, hệ thống tự động gửi <strong>Thiệp Tri Ân điện tử (.png)</strong> kèm mã ghi nhận <strong>QG</strong> qua Email <em>(không kèm vé vào cửa)</em>.
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="w-8 h-8 rounded-full bg-white border border-warm-sand flex items-center justify-center hover:bg-warm-sand/50 transition-colors"
-                onClick={() =>
-                  setFormData({ ...formData, quantity: Math.max(1, formData.quantity - 1) })
-                }
-              >
-                -
-              </button>
 
-              <input
-                type="number"
-                min="1"
-                max="10"
-                className="w-12 text-center font-medium bg-transparent border-b border-warm-sand focus:outline-none focus:border-warm-orange p-1 appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                value={formData.quantity}
-                onChange={(e) => {
-                  let val = parseInt(e.target.value);
-                  if (isNaN(val) || val < 1) val = 1;
-                  if (val > 10) val = 10;
-                  setFormData({ ...formData, quantity: val });
-                }}
-              />
+            <div>
+              <label className="text-sm font-medium text-warm-dark flex items-center gap-2 mb-2">
+                <Heart size={16} className="text-[#991B1B]" />
+                Chọn mức đóng góp tùy tâm (tối thiểu 10.000đ)
+              </label>
 
-              <button
-                type="button"
-                className="w-8 h-8 rounded-full bg-white border border-warm-sand flex items-center justify-center hover:bg-warm-sand/50 transition-colors"
-                onClick={() =>
-                  setFormData({ ...formData, quantity: Math.min(10, formData.quantity + 1) })
-                }
-              >
-                +
-              </button>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                {DONATION_ONLY_PRESETS.map((preset) => {
+                  const isSelected = formData.donationOnlyAmount === preset.amount;
+                  return (
+                    <button
+                      key={preset.amount}
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          donationOnlyAmount: preset.amount,
+                        })
+                      }
+                      className={`py-2.5 px-2 rounded-xl border transition-all text-center ${
+                        isSelected
+                          ? "bg-[#991B1B] text-white border-[#991B1B] shadow-sm"
+                          : "bg-warm-cream/70 text-warm-dark border-warm-sand hover:bg-warm-sand/50"
+                      }`}
+                    >
+                      <div className="text-sm font-bold">{preset.label}</div>
+                      <div
+                        className={`text-[10px] ${
+                          isSelected ? "text-amber-100" : "text-warm-brown"
+                        }`}
+                      >
+                        {preset.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative">
+                <input
+                  required
+                  type="number"
+                  min="10000"
+                  step="1000"
+                  className="w-full px-4 py-3 pr-16 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-[#991B1B]/40 transition-all"
+                  placeholder="Hoặc tự nhập số tiền tùy tâm..."
+                  value={formData.donationOnlyAmount || ""}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      donationOnlyAmount: Math.max(0, parseInt(e.target.value) || 0),
+                    })
+                  }
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-warm-brown font-medium">
+                  VNĐ
+                </span>
+              </div>
             </div>
           </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-warm-dark flex items-center gap-2">
-                <Heart size={16} className="text-red-400" />
-                Quyên góp thêm (Tùy tâm)
-              </label>
-              {formData.donation > 0 && (
+        ) : (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-warm-cream rounded-xl border border-warm-sand">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-warm-orange/10 flex items-center justify-center text-warm-orange">
+                  <Ticket size={20} />
+                </div>
+                <div>
+                  <p className="font-semibold text-warm-dark">Vé Sự Kiện</p>
+                  <p className="text-sm text-warm-brown">89.000đ / vé</p>
+                  <p className="text-[11px] text-warm-brown/80">Gồm 45.000đ nước + 44.000đ thiện nguyện</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setFormData({ ...formData, donation: 0 })}
-                  className="text-xs text-warm-brown underline hover:text-warm-dark"
+                  className="w-8 h-8 rounded-full bg-white border border-warm-sand flex items-center justify-center hover:bg-warm-sand/50 transition-colors"
+                  onClick={() =>
+                    setFormData({ ...formData, quantity: Math.max(1, formData.quantity - 1) })
+                  }
                 >
-                  Đặt về 0đ
+                  -
                 </button>
-              )}
+
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  className="w-12 text-center font-medium bg-transparent border-b border-warm-sand focus:outline-none focus:border-warm-orange p-1 appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  value={formData.quantity}
+                  onChange={(e) => {
+                    let val = parseInt(e.target.value);
+                    if (isNaN(val) || val < 1) val = 1;
+                    if (val > 10) val = 10;
+                    setFormData({ ...formData, quantity: val });
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="w-8 h-8 rounded-full bg-white border border-warm-sand flex items-center justify-center hover:bg-warm-sand/50 transition-colors"
+                  onClick={() =>
+                    setFormData({ ...formData, quantity: Math.min(10, formData.quantity + 1) })
+                  }
+                >
+                  +
+                </button>
+              </div>
             </div>
 
-            {/* Các nút chọn nhanh */}
-            <div className="grid grid-cols-4 gap-2 mb-3">
-              {DONATION_PRESETS.map((preset) => {
-                const isSelected = formData.donation === preset.amount;
-                return (
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-medium text-warm-dark flex items-center gap-2">
+                  <Heart size={16} className="text-red-400" />
+                  Quyên góp thêm (Tùy tâm)
+                </label>
+                {formData.donation > 0 && (
                   <button
-                    key={preset.amount}
                     type="button"
-                    onClick={() =>
-                      setFormData({
-                        ...formData,
-                        donation: isSelected ? 0 : preset.amount,
-                      })
-                    }
-                    className={`py-2 px-2 rounded-xl text-sm font-semibold border transition-all ${
-                      isSelected
-                        ? "bg-warm-orange text-white border-warm-orange shadow-sm"
-                        : "bg-warm-cream/70 text-warm-dark border-warm-sand hover:bg-warm-sand/50"
-                    }`}
+                    onClick={() => setFormData({ ...formData, donation: 0 })}
+                    className="text-xs text-warm-brown underline hover:text-warm-dark"
                   >
-                    {preset.label}
+                    Đặt về 0đ
                   </button>
-                );
-              })}
-            </div>
+                )}
+              </div>
 
-            {/* Tự nhập số tiền tùy ý */}
-            <div className="relative">
-              <input
-                type="number"
-                min="0"
-                step="1000"
-                className="w-full px-4 py-3 pr-16 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
-                placeholder="Hoặc tự nhập số tiền..."
-                value={formData.donation || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    donation: Math.max(0, parseInt(e.target.value) || 0),
-                  })
-                }
-              />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-warm-brown font-medium">
-                VNĐ
-              </span>
+              {/* Các nút chọn nhanh */}
+              <div className="grid grid-cols-4 gap-2 mb-3">
+                {DONATION_PRESETS.map((preset) => {
+                  const isSelected = formData.donation === preset.amount;
+                  return (
+                    <button
+                      key={preset.amount}
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          donation: isSelected ? 0 : preset.amount,
+                        })
+                      }
+                      className={`py-2 px-2 rounded-xl text-sm font-semibold border transition-all ${
+                        isSelected
+                          ? "bg-warm-orange text-white border-warm-orange shadow-sm"
+                          : "bg-warm-cream/70 text-warm-dark border-warm-sand hover:bg-warm-sand/50"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tự nhập số tiền tùy ý */}
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  className="w-full px-4 py-3 pr-16 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
+                  placeholder="Hoặc tự nhập số tiền..."
+                  value={formData.donation || ""}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      donation: Math.max(0, parseInt(e.target.value) || 0),
+                    })
+                  }
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-warm-brown font-medium">
+                  VNĐ
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Tổng kết & Xác nhận đồng ý điều khoản */}
         <div className="pt-4 border-t border-warm-sand space-y-5">
           <div className="flex justify-between items-end">
-            <span className="text-warm-brown">Tổng cộng:</span>
+            <span className="text-warm-brown">
+              {isDonationOnly ? "Số tiền quyên góp:" : "Tổng cộng:"}
+            </span>
             <span className="text-3xl font-bold text-warm-dark">
               {new Intl.NumberFormat("vi-VN").format(totalAmount)}đ
             </span>
@@ -395,9 +575,19 @@ export default function TicketForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-4 rounded-xl bg-warm-orange hover:bg-warm-brown text-white font-semibold text-lg transition-all shadow-lg hover:shadow-xl disabled:opacity-70 flex items-center justify-center gap-2"
+            className={`w-full py-4 rounded-xl text-white font-semibold text-lg transition-all shadow-lg hover:shadow-xl disabled:opacity-70 flex items-center justify-center gap-2 ${
+              isDonationOnly
+                ? "bg-[#991B1B] hover:bg-[#7F1D1D]"
+                : "bg-warm-orange hover:bg-warm-brown"
+            }`}
           >
-            {isSubmitting ? <Loader2 className="animate-spin" /> : "Tiến hành thanh toán"}
+            {isSubmitting ? (
+              <Loader2 className="animate-spin" />
+            ) : isDonationOnly ? (
+              "Tiến hành quyên góp"
+            ) : (
+              "Tiến hành thanh toán"
+            )}
           </button>
         </div>
       </form>

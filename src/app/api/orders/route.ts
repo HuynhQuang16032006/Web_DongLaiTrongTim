@@ -4,6 +4,7 @@ import crypto from "crypto";
 
 const MAX_TICKETS = 120;
 const TICKET_PRICE = 89000;
+const MIN_DONATION_ONLY = 10000;
 const PENDING_EXPIRY_MS = 10 * 60 * 1000; // 10 phút
 
 export async function POST(req: Request) {
@@ -16,8 +17,52 @@ export async function POST(req: Request) {
     const cleanEmail = typeof customerEmail === "string" ? customerEmail.trim() : "";
     const qty = Number(ticketQuantity);
     const donation = Math.max(0, Math.floor(Number(donationAmount) || 0));
+    const isDonationOnly = Number.isInteger(qty) && qty === 0;
 
-    if (!cleanName || !cleanPhone || !cleanEmail || !Number.isInteger(qty) || qty < 1) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return NextResponse.json({ message: "Vui lòng nhập địa chỉ email hợp lệ" }, { status: 400 });
+    }
+
+    if (isDonationOnly) {
+      const donorName = cleanName || "Nhà hảo tâm ẩn danh";
+      if (donation < MIN_DONATION_ONLY) {
+        return NextResponse.json(
+          { message: "Số tiền quyên góp tối thiểu là 10.000đ" },
+          { status: 400 }
+        );
+      }
+
+      if (cleanPhone) {
+        const phoneDigits = cleanPhone.replace(/\D/g, "");
+        if (phoneDigits.length < 10) {
+          return NextResponse.json(
+            { message: "Số điện thoại không hợp lệ (cần tối thiểu 10 chữ số)" },
+            { status: 400 }
+          );
+        }
+      }
+
+      // Tạo mã ghi nhận quyên góp riêng (tiền tố QG), không trừ vào kho 120 vé
+      const uniqueId = crypto.randomBytes(3).toString("hex").toUpperCase();
+      const orderCode = `QG${uniqueId}`;
+
+      const order = await prisma.order.create({
+        data: {
+          orderCode,
+          customerName: donorName,
+          customerPhone: cleanPhone,
+          customerEmail: cleanEmail,
+          ticketQuantity: 0,
+          ticketPrice: 0,
+          donationAmount: donation,
+          totalAmount: donation,
+        },
+      });
+
+      return NextResponse.json({ orderCode: order.orderCode }, { status: 201 });
+    }
+
+    if (!cleanName || !cleanPhone || !Number.isInteger(qty) || qty < 1) {
       return NextResponse.json({ message: "Vui lòng điền đầy đủ thông tin bắt buộc" }, { status: 400 });
     }
 

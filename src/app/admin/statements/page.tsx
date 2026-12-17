@@ -90,7 +90,8 @@ export default function StatementsPage() {
               <thead className="bg-warm-sand/30 text-warm-dark font-medium border-b border-warm-sand">
                 <tr>
                   <th className="p-3">Thời gian nhận</th>
-                  <th className="p-3">Mã vé</th>
+                  <th className="p-3">Mã giao dịch</th>
+                  <th className="p-3">Phân loại</th>
                   <th className="p-3">Khách hàng</th>
                   <th className="p-3">Xác nhận bởi</th>
                   <th className="p-3">Số tiền</th>
@@ -104,6 +105,17 @@ export default function StatementsPage() {
                         {new Date(order.confirmedAt || order.updatedAt).toLocaleString("vi-VN")}
                       </td>
                       <td className="p-3 font-mono font-medium text-warm-dark">{order.orderCode}</td>
+                      <td className="p-3 text-xs">
+                        {order.ticketQuantity === 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
+                            Chỉ quyên góp
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-warm-dark border border-warm-sand font-medium">
+                            {order.ticketQuantity} vé{order.donationAmount > 0 ? " + QG" : ""}
+                          </span>
+                        )}
+                      </td>
                       <td className="p-3 font-medium">{order.customerName}</td>
                       <td className="p-3 text-xs text-warm-brown">
                         {order.confirmedByName ? (
@@ -123,7 +135,7 @@ export default function StatementsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} className="p-4 text-center text-warm-brown">
+                    <td colSpan={6} className="p-4 text-center text-warm-brown">
                       Chưa có giao dịch thanh toán nào
                     </td>
                   </tr>

@@ -48,13 +48,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     await sendTicketEmail(targetOrder);
 
+    const docLabel = targetOrder.ticketQuantity === 0 ? "thiệp tri ân" : "vé";
     return NextResponse.json(
       {
         success: true,
         order: targetOrder,
         message: emailUpdated
-          ? `Đã cập nhật email thành ${targetOrder.customerEmail} và gửi lại vé thành công!`
-          : `Đã gửi lại email vé đến ${targetOrder.customerEmail} thành công!`,
+          ? `Đã cập nhật email thành ${targetOrder.customerEmail} và gửi lại ${docLabel} thành công!`
+          : `Đã gửi lại email ${docLabel} đến ${targetOrder.customerEmail} thành công!`,
       },
       { status: 200 }
     );

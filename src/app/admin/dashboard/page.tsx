@@ -85,7 +85,13 @@ interface DashboardData {
   };
 }
 
-type CheckinFilter = "ALL" | "CHECKED_IN_FULL" | "NOT_FULL_CHECKED_IN" | "PENDING_ONLY" | "EXPIRED_ONLY";
+type CheckinFilter =
+  | "ALL"
+  | "CHECKED_IN_FULL"
+  | "NOT_FULL_CHECKED_IN"
+  | "DONATION_ONLY"
+  | "PENDING_ONLY"
+  | "EXPIRED_ONLY";
 
 function normalizeText(value: string): string {
   return value
@@ -289,7 +295,9 @@ export default function AdminDashboard() {
         else checkinGrouped.push({ adminName: log.adminName, count: log.count });
       }
       const checkinSummary =
-        checkinGrouped.length > 0
+        order.ticketQuantity === 0
+          ? "Không áp dụng (Chỉ quyên góp)"
+          : checkinGrouped.length > 0
           ? checkinGrouped.map((x) => `${x.adminName} (${x.count})`).join("; ")
           : order.checkedInCount > 0
           ? `${order.checkedInCount}/${order.ticketQuantity}`
@@ -319,7 +327,12 @@ export default function AdminDashboard() {
       if (pendingDrinks > 0) {
         foodParts.push(`Chờ giao ${pendingDrinks} món`);
       }
-      const foodSummary = foodParts.length > 0 ? foodParts.join("; ") : "Chưa gọi";
+      const foodSummary =
+        order.ticketQuantity === 0
+          ? "Không áp dụng"
+          : foodParts.length > 0
+          ? foodParts.join("; ")
+          : "Chưa gọi";
 
       const ticketMoney = order.ticketQuantity * (order.ticketPrice || 89000);
       const donationMoney = order.donationAmount || 0;
@@ -363,16 +376,19 @@ export default function AdminDashboard() {
   const filterCounts = useMemo(() => {
     let checkedInFull = 0;
     let notFullCheckedIn = 0;
+    let donationOnly = 0;
     let pendingOnly = 0;
     let expiredOnly = 0;
 
     for (const order of allOrders) {
-      if (isOrderFullyCheckedIn(order)) {
-        checkedInFull++;
-      } else if (order.status === "PENDING") {
+      if (order.status === "PENDING") {
         pendingOnly++;
       } else if (order.status === "EXPIRED" || order.status === "CANCELLED") {
         expiredOnly++;
+      } else if (order.ticketQuantity === 0) {
+        donationOnly++;
+      } else if (isOrderFullyCheckedIn(order)) {
+        checkedInFull++;
       } else {
         notFullCheckedIn++;
       }
@@ -382,6 +398,7 @@ export default function AdminDashboard() {
       ALL: hideExpired ? allOrders.length - expiredOnly : allOrders.length,
       CHECKED_IN_FULL: checkedInFull,
       NOT_FULL_CHECKED_IN: notFullCheckedIn,
+      DONATION_ONLY: donationOnly,
       PENDING_ONLY: pendingOnly,
       EXPIRED_ONLY: expiredOnly,
     };
@@ -403,7 +420,13 @@ export default function AdminDashboard() {
       }
       if (
         checkinFilter === "NOT_FULL_CHECKED_IN" &&
-        (isOrderUnpaid(order) || isOrderFullyCheckedIn(order))
+        (isOrderUnpaid(order) || order.ticketQuantity === 0 || isOrderFullyCheckedIn(order))
+      ) {
+        return false;
+      }
+      if (
+        checkinFilter === "DONATION_ONLY" &&
+        (isOrderUnpaid(order) || order.ticketQuantity !== 0)
       ) {
         return false;
       }
@@ -446,6 +469,33 @@ export default function AdminDashboard() {
   const isSuperAdmin = data.currentAdmin.role === "SUPER_ADMIN";
 
   const renderCheckinStatus = (order: OrderRecord) => {
+    if (order.ticketQuantity === 0) {
+      return (
+        <div className="flex flex-col gap-1.5 items-start">
+          {order.status === "PENDING" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-200">
+              <AlertCircle size={12} /> Chờ chuyển khoản
+            </span>
+          )}
+          {order.status === "EXPIRED" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
+              <AlertCircle size={12} /> Hết hạn
+            </span>
+          )}
+          {order.status === "PAID" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+              <Check size={12} /> Đã nhận đóng góp
+            </span>
+          )}
+          {order.confirmedByName && (
+            <span className="text-[11px] text-warm-brown">
+              Duyệt tay: <strong className="text-warm-dark">{order.confirmedByName}</strong>
+            </span>
+          )}
+        </div>
+      );
+    }
+
     const logs = order.checkinLogs || [];
     const grouped: { adminName: string; count: number }[] = [];
 
@@ -533,6 +583,10 @@ export default function AdminDashboard() {
   };
 
   const renderFoodStatus = (order: OrderRecord) => {
+    if (order.ticketQuantity === 0) {
+      return <span className="text-warm-brown/60 text-xs italic">Không áp dụng</span>;
+    }
+
     const foodOrders = order.foodOrders || [];
     if (foodOrders.length === 0) {
       return <span className="text-warm-brown text-xs">Chưa gọi</span>;
@@ -787,6 +841,12 @@ export default function AdminDashboard() {
                     activeClass: "bg-warm-orange text-white border-warm-orange",
                   },
                   {
+                    key: "DONATION_ONLY",
+                    label: "Chỉ quyên góp",
+                    count: filterCounts.DONATION_ONLY,
+                    activeClass: "bg-rose-700 text-white border-rose-700",
+                  },
+                  {
                     key: "PENDING_ONLY",
                     label: "Đang chờ chuyển khoản",
                     count: filterCounts.PENDING_ONLY,
@@ -879,11 +939,17 @@ export default function AdminDashboard() {
                     <td className="p-4 font-mono font-medium text-warm-dark">{order.orderCode}</td>
                     <td className="p-4 font-medium text-warm-dark">{order.customerName}</td>
                     <td className="p-4">
-                      <div className="text-warm-dark">{order.customerPhone}</div>
+                      <div className="text-warm-dark">{order.customerPhone || "—"}</div>
                       <div className="text-warm-brown text-xs">{order.customerEmail}</div>
                     </td>
                     <td className="p-4">
-                      <div className="text-warm-dark font-medium">{order.ticketQuantity} vé</div>
+                      {order.ticketQuantity === 0 ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          Chỉ quyên góp (0 vé)
+                        </span>
+                      ) : (
+                        <div className="text-warm-dark font-medium">{order.ticketQuantity} vé</div>
+                      )}
                       {isSuperAdmin && typeof order.totalAmount === "number" && (
                         <div className="text-green-600 font-bold mt-1 text-xs">
                           {new Intl.NumberFormat("vi-VN").format(order.totalAmount)}đ
@@ -908,7 +974,7 @@ export default function AdminDashboard() {
                               onClick={() => openResendModal(order)}
                               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 transition-colors"
                             >
-                              <Send size={13} /> Gửi lại vé
+                              <Send size={13} /> {order.ticketQuantity === 0 ? "Gửi lại thiệp" : "Gửi lại vé"}
                             </button>
                           )}
                           <button

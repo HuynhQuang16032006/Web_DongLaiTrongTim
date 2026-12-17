@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { generateTicketImageBuffer } from "@/lib/email";
+import { generateTicketImageBuffer, generateDonationCardBuffer } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       select: {
         orderCode: true,
         customerName: true,
+        ticketQuantity: true,
+        donationAmount: true,
+        totalAmount: true,
         status: true,
       },
     });
@@ -24,26 +27,37 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     if (order.status !== "PAID" && order.status !== "CHECKED_IN") {
       return NextResponse.json(
-        { message: "Vé chỉ khả dụng sau khi đơn hàng đã được thanh toán thành công" },
+        { message: "Ảnh xác nhận chỉ khả dụng sau khi giao dịch đã được thanh toán thành công" },
         { status: 403 }
       );
     }
 
-    const ticketBuffer = await generateTicketImageBuffer(order.orderCode, order.customerName);
+    const isDonationOnly = order.ticketQuantity === 0;
+    const imageBuffer = isDonationOnly
+      ? await generateDonationCardBuffer(
+          order.orderCode,
+          order.customerName,
+          order.donationAmount || order.totalAmount
+        )
+      : await generateTicketImageBuffer(order.orderCode, order.customerName);
+
     const { searchParams } = new URL(req.url);
     const isDownload = searchParams.get("download") === "1";
+    const filename = isDonationOnly
+      ? `thiep-tri-an-dong-lai-trong-tim-${order.orderCode}.png`
+      : `ve-dong-lai-trong-tim-${order.orderCode}.png`;
 
     const headers = new Headers();
     headers.set("Content-Type", "image/png");
     headers.set(
       "Content-Disposition",
-      `${isDownload ? "attachment" : "inline"}; filename="ve-dong-lai-trong-tim-${order.orderCode}.png"`
+      `${isDownload ? "attachment" : "inline"}; filename="${filename}"`
     );
     headers.set("Cache-Control", "private, max-age=3600");
 
-    return new NextResponse(new Uint8Array(ticketBuffer), { status: 200, headers });
+    return new NextResponse(new Uint8Array(imageBuffer), { status: 200, headers });
   } catch (error) {
-    console.error("Error generating ticket download:", error);
-    return NextResponse.json({ message: "Không thể tạo ảnh vé" }, { status: 500 });
+    console.error("Error generating ticket/card download:", error);
+    return NextResponse.json({ message: "Không thể tạo ảnh xác nhận" }, { status: 500 });
   }
 }
