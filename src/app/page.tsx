@@ -42,7 +42,7 @@ export default function Home() {
             <Sparkles size={16} className="text-warm-orange-light" />
             Show Âm Nhạc Gây Quỹ
           </span>
-          <h1 className="text-5xl sm:text-6xl md:text-8xl font-playfair font-bold mb-6 tracking-tight drop-shadow-2xl">
+          <h1 className="text-[clamp(1.55rem,7.6vw,3.15rem)] lg:text-[3.1rem] xl:text-[3.65rem] 2xl:text-[4.25rem] whitespace-nowrap leading-tight font-playfair font-bold mb-6 tracking-tight drop-shadow-2xl">
             Đọng Lại Trong Tim
           </h1>
           <p className="text-lg sm:text-xl md:text-3xl font-light text-warm-cream/90 max-w-2xl mx-auto mb-10 drop-shadow-lg">
@@ -238,11 +238,11 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="bg-warm-orange/10 border border-warm-orange/20 p-5 rounded-3xl backdrop-blur-sm text-warm-orange-light flex items-center gap-4 hover:bg-warm-orange/20 transition-colors">
-                <Users size={30} className="shrink-0" />
+              <div className="bg-warm-orange/15 border border-warm-orange/35 p-5 rounded-3xl backdrop-blur-sm text-warm-orange-light flex items-center gap-4 hover:bg-warm-orange/20 transition-colors">
+                <Users size={30} className="shrink-0 text-warm-orange-light" />
                 <div>
-                  <h4 className="font-bold">Số lượng có hạn (120 vé)</h4>
-                  <p className="text-xs sm:text-sm text-warm-orange-light/80">
+                  <h4 className="font-bold text-warm-orange-light">Số lượng có hạn (120 vé)</h4>
+                  <p className="text-xs sm:text-sm text-warm-cream/85">
                     Đặt chỗ sớm để giữ không gian ấm cúng nhất cùng Đọng Band
                   </p>
                 </div>

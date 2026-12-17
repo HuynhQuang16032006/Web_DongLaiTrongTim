@@ -95,38 +95,38 @@ function WishTypeBadge({ type, dark = false }: { type: PublicWishItem["type"]; d
   if (type === "donation") {
     return (
       <span
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0 ${
           dark
             ? "bg-rose-400/20 text-rose-200 border border-rose-300/25"
             : "bg-rose-50 text-rose-700 border border-rose-200"
         }`}
       >
-        <Gift size={10} /> Gửi quà từ xa
+        <Gift size={10} className="shrink-0" /> Gửi quà từ xa
       </span>
     );
   }
   if (type === "band") {
     return (
       <span
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0 ${
           dark
             ? "bg-amber-400/20 text-amber-200 border border-amber-300/25"
             : "bg-amber-50 text-amber-800 border border-amber-200"
         }`}
       >
-        <Music size={10} /> Đọng Band
+        <Music size={10} className="shrink-0" /> Đọng Band
       </span>
     );
   }
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0 ${
         dark
           ? "bg-warm-orange/25 text-warm-cream border border-warm-orange/35"
           : "bg-warm-cream text-warm-brown border border-warm-sand"
       }`}
     >
-      <Ticket size={10} /> Khán giả
+      <Ticket size={10} className="shrink-0" /> Khán giả
     </span>
   );
 }
