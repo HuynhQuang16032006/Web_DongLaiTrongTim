@@ -526,18 +526,18 @@ export function WishesWallSection({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  // Luôn hiển thị đầy đặn ít nhất 6 lời chúc (ưu tiên lời chúc thật lên đầu, bù bằng lời chúc mở màn của Đọng Band)
+  // Mặc định hiện 8 ô trên laptop/PC (2 hàng × 4 cột) và 10 ô trên màn rộng 2xl (2 hàng × 5 cột) để luôn vuông vắn
   const wallList = displayPool;
-  const visibleItems = expanded ? wallList : wallList.slice(0, 6);
-  const hasMore = wallList.length > 6;
+  const visibleItems = expanded ? wallList : wallList.slice(0, 10);
+  const hasMore = wallList.length > 8;
 
   return (
     <section
       id="wishes-section"
-      className="py-20 bg-gradient-to-b from-warm-cream to-[#F7EFE4] border-t border-warm-sand/70"
+      className="py-16 sm:py-20 bg-gradient-to-b from-warm-cream to-[#F7EFE4] border-t border-warm-sand/70"
     >
-      <div className="container mx-auto px-4 max-w-6xl">
-        <div className="text-center mb-12 space-y-3">
+      <div className="mx-auto px-4 sm:px-6 lg:px-8 max-w-[1440px]">
+        <div className="text-center mb-10 sm:mb-12 space-y-3">
           <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-warm-orange/10 border border-warm-orange/25 text-warm-orange text-xs font-bold uppercase tracking-wider">
             <Sparkles size={14} />
             {realWishes.length > 0
@@ -552,20 +552,22 @@ export function WishesWallSection({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {visibleItems.map((item) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-4">
+          {visibleItems.map((item, idx) => (
             <div
               key={item.id}
-              className="bg-white rounded-2xl p-6 border border-warm-sand/80 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-4"
+              className={`${
+                !expanded && idx >= 8 ? "hidden 2xl:flex" : "flex"
+              } bg-white rounded-2xl p-5 border border-warm-sand/80 shadow-sm hover:shadow-md transition-shadow flex-col justify-between gap-3.5`}
             >
               <div className="space-y-2">
-                <Heart size={18} className="text-warm-orange/70 fill-warm-orange/15" />
-                <p className="text-warm-dark text-sm sm:text-[15px] leading-relaxed italic">
+                <Heart size={16} className="text-warm-orange/75 fill-warm-orange/15" />
+                <p className="text-warm-dark text-sm leading-relaxed italic">
                   &ldquo;{item.wishMessage}&rdquo;
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-warm-sand/60">
-                <span className="text-xs sm:text-sm font-bold text-warm-dark truncate">
+              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-warm-sand/60">
+                <span className="text-xs sm:text-[13px] font-bold text-warm-dark truncate">
                   {item.displayName}
                 </span>
                 <WishTypeBadge type={item.type} />
