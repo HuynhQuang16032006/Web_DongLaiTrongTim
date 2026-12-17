@@ -15,13 +15,13 @@ const STARTER_WISHES: PublicWishItem[] = [
   {
     id: "starter-1",
     displayName: "Đọng Band",
-    wishMessage: "Chúc các em nhỏ tại Làng Trẻ em SOS Gò Vấp một mùa Tết thật ấm áp, mạnh khỏe và luôn giữ nụ cười rạng rỡ!",
+    wishMessage: "Chúc các em nhỏ Làng SOS Gò Vấp một mùa Tết thật ấm áp, mạnh khỏe và rạng rỡ nụ cười!",
     type: "band",
   },
   {
     id: "starter-2",
     displayName: "BTC Đọng Lại Trong Tim",
-    wishMessage: "Gói chuyện năm qua – Mở mùa thương mới. Mong từng giai điệu acoustic sẽ gửi thật nhiều yêu thương đến các em.",
+    wishMessage: "Gói chuyện năm qua – Mở mùa thương mới. Mong từng giai điệu sẽ gửi thật nhiều yêu thương đến các em.",
     type: "band",
   },
   {
@@ -33,31 +33,76 @@ const STARTER_WISHES: PublicWishItem[] = [
   {
     id: "starter-4",
     displayName: "Ekip Đọng Band",
-    wishMessage: "Mỗi tấm vé, mỗi lời chúc của khán giả đều là một phần quà Xuân ngọt ngào gửi trọn về Làng SOS Gò Vấp.",
+    wishMessage: "Mỗi tấm vé, mỗi lời chúc của khán giả đều là một phần quà Xuân ngọt ngào gửi về Làng SOS.",
     type: "band",
   },
   {
     id: "starter-5",
-    displayName: "Đọng Band",
-    wishMessage: "Mong mùa Xuân 2027 sẽ mang đến thật nhiều niềm vui nhỏ bé và những ngày nắng ấm cho các em nhỏ.",
+    displayName: "Team Âm Nhạc — Đọng",
+    wishMessage: "Mong mùa Xuân 2027 sẽ mang đến thật nhiều niềm vui nhỏ bé và những ngày nắng ấm cho các em.",
     type: "band",
   },
   {
     id: "starter-6",
+    displayName: "Team Truyền Thông",
+    wishMessage: "Cảm ơn những tấm lòng đã chọn lắng nghe và sẻ chia cùng Đọng Band trong đêm nhạc năm nay.",
+    type: "band",
+  },
+  {
+    id: "starter-7",
+    displayName: "Thành viên Đọng Band",
+    wishMessage: "Chúc các em luôn giữ được sự hồn nhiên, ước mơ thật lớn và tự tin bước vào năm mới 2027.",
+    type: "band",
+  },
+  {
+    id: "starter-8",
+    displayName: "Đọng Band",
+    wishMessage: "Hy vọng tiếng đàn acoustic đêm 09/01 sẽ nối dài thêm thật nhiều hơi ấm đến mái nhà SOS Gò Vấp.",
+    type: "band",
+  },
+  {
+    id: "starter-9",
+    displayName: "Ekip Hậu Cần",
+    wishMessage: "Chúc các em một cái Tết đủ đầy bánh mứt, áo mới và thật nhiều tiếng cười giòn tan bên nhau.",
+    type: "band",
+  },
+  {
+    id: "starter-10",
     displayName: "BTC Đọng Lại Trong Tim",
-    wishMessage: "Cảm ơn những tấm lòng đã chọn lắng nghe và sẻ chia cùng Đọng Band trong đêm nhạc thiện nguyện năm nay.",
+    wishMessage: "Một chút sẻ chia hôm nay, đọng lại thành kỷ niệm thật đẹp trong tim của cả người trao lẫn người nhận.",
+    type: "band",
+  },
+  {
+    id: "starter-11",
+    displayName: "Thành viên Đọng Band",
+    wishMessage: "Gửi ngàn cái ôm ấm áp đến các em nhỏ! Chúc năm mới thật nhiều sức khỏe và điều diệu kỳ.",
+    type: "band",
+  },
+  {
+    id: "starter-12",
+    displayName: "Đọng Band",
+    wishMessage: "Mong rằng mỗi mùa Xuân về, các em luôn cảm nhận được tình thương từ cộng đồng luôn ở cạnh bên.",
     type: "band",
   },
 ];
 
-// 6 vị trí an toàn ở 2 bên cánh trái/phải Hero từ màn hình laptop (lg: 1024px+) trở lên
+// 12 vị trí rải vòng tự nhiên xung quanh khối chữ trung tâm (cố tình lệch tầng, lệch góc, né nút chat góc phải dưới)
 const DESKTOP_SLOTS = [
-  { className: "top-[10%] left-[1.5%] 2xl:left-[3%] -rotate-2" },
-  { className: "top-[42%] left-[1.2%] 2xl:left-[2%] rotate-1" },
-  { className: "bottom-[9%] left-[2%] 2xl:left-[3.5%] -rotate-1" },
-  { className: "top-[11%] right-[1.5%] 2xl:right-[3%] rotate-2" },
-  { className: "top-[43%] right-[1.2%] 2xl:right-[2%] -rotate-1" },
-  { className: "bottom-[9%] right-[2%] 2xl:right-[3.5%] rotate-2" },
+  // Vòng trên (4 khung lệch tầng)
+  { className: "top-[3.5%] left-[1.5%] xl:left-[2.5%] -rotate-3 opacity-95" },
+  { className: "top-[5%] left-[20%] xl:left-[22%] rotate-2 opacity-80" },
+  { className: "top-[3%] right-[20.5%] xl:right-[22.5%] -rotate-2 opacity-80" },
+  { className: "top-[6.5%] right-[2%] xl:right-[3%] rotate-3 opacity-95" },
+  // 2 bên cánh (4 khung so le chiều ngang & chiều cao)
+  { className: "top-[27%] left-[5.5%] xl:left-[7.5%] rotate-2 opacity-90" },
+  { className: "top-[52%] left-[1.5%] xl:left-[2%] -rotate-2 opacity-95" },
+  { className: "top-[29%] right-[1.5%] xl:right-[2.5%] -rotate-2 opacity-95" },
+  { className: "top-[50%] right-[7%] xl:right-[8.5%] rotate-2 opacity-90" },
+  // Vòng dưới (4 khung so le, khung phải dưới chủ động dịch trái & nâng nhẹ để né bong bóng Zalo/Messenger)
+  { className: "bottom-[4.5%] left-[2.5%] xl:left-[3.5%] rotate-1 opacity-95" },
+  { className: "bottom-[5%] left-[21%] xl:left-[23%] -rotate-2 opacity-80" },
+  { className: "bottom-[4%] right-[24%] xl:right-[25%] rotate-2 opacity-80" },
+  { className: "bottom-[12%] right-[7%] xl:right-[7.5%] -rotate-3 opacity-95" },
 ];
 
 export function usePublicWishes() {
@@ -82,10 +127,10 @@ export function usePublicWishes() {
     };
   }, []);
 
-  // Nếu chưa đủ 6 lời chúc thật, tự động bù bằng lời chúc mở màn của Đọng Band (ưu tiên lời chúc thật lên đầu)
+  // Nếu chưa đủ 12 lời chúc thật, tự động bù bằng lời chúc mở màn của Đọng Band (ưu tiên lời chúc thật lên đầu)
   const displayPool = useMemo(() => {
-    if (realWishes.length >= 6) return realWishes;
-    return [...realWishes, ...STARTER_WISHES.slice(0, 6 - realWishes.length)];
+    if (realWishes.length >= DESKTOP_SLOTS.length) return realWishes;
+    return [...realWishes, ...STARTER_WISHES.slice(0, DESKTOP_SLOTS.length - realWishes.length)];
   }, [realWishes]);
 
   return { realWishes, displayPool, loaded };
@@ -132,30 +177,31 @@ function WishTypeBadge({ type, dark = false }: { type: PublicWishItem["type"]; d
 }
 
 /**
- * 6 khung lời chúc kính mờ rải 2 bên cánh Hero (Desktop xl+)
- * Không cản trở hay che chữ trung tâm, tự xoay vòng mượt khi có >6 lời chúc
+ * 12 khung lời chúc kính mờ rải vòng tự nhiên xung quanh Hero (Desktop lg+)
+ * Không cản trở chữ trung tâm hay nút chat, tự xoay vòng mượt khi có >12 lời chúc
  */
 export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[] }) {
   const [pageOffset, setPageOffset] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const slotCount = DESKTOP_SLOTS.length;
 
   useEffect(() => {
-    if (wishes.length <= 6 || isPaused) return;
+    if (wishes.length <= slotCount || isPaused) return;
     const timer = setInterval(() => {
-      setPageOffset((prev) => (prev + 6) % wishes.length);
-    }, 7000);
+      setPageOffset((prev) => (prev + slotCount) % wishes.length);
+    }, 8000);
     return () => clearInterval(timer);
-  }, [wishes.length, isPaused]);
+  }, [wishes.length, slotCount, isPaused]);
 
   const visibleCards = useMemo(() => {
     if (wishes.length === 0) return [];
-    const count = Math.min(6, wishes.length);
+    const count = Math.min(slotCount, wishes.length);
     const arr: PublicWishItem[] = [];
     for (let i = 0; i < count; i++) {
       arr.push(wishes[(pageOffset + i) % wishes.length]);
     }
     return arr;
-  }, [wishes, pageOffset]);
+  }, [wishes, pageOffset, slotCount]);
 
   return (
     <div
@@ -169,13 +215,13 @@ export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[]
             key={`${item.id}-${idx}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
-            className={`pointer-events-auto absolute ${slot.className} w-[205px] xl:w-[240px] 2xl:w-[270px] p-3.5 xl:p-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.16] border border-amber-200/20 hover:border-amber-200/45 backdrop-blur-md shadow-xl transition-all duration-500 hover:scale-105 hover:rotate-0 hover:z-30 text-left animate-in fade-in`}
+            className={`group pointer-events-auto absolute ${slot.className} w-[178px] xl:w-[198px] 2xl:w-[225px] p-2.5 xl:p-3 rounded-xl xl:rounded-2xl bg-white/[0.07] hover:bg-warm-dark/95 hover:opacity-100 border border-amber-200/20 hover:border-amber-200/55 backdrop-blur-md shadow-xl transition-all duration-300 hover:scale-105 hover:rotate-0 hover:z-30 text-left animate-in fade-in`}
           >
-            <p className="text-warm-cream/90 text-[11px] xl:text-xs 2xl:text-[13px] leading-relaxed italic line-clamp-3 mb-2.5">
+            <p className="text-warm-cream/90 text-[10.5px] xl:text-[11.5px] 2xl:text-xs leading-snug italic line-clamp-2 group-hover:line-clamp-none mb-2">
               &ldquo;{item.wishMessage}&rdquo;
             </p>
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-              <span className="text-[11px] xl:text-xs font-semibold text-amber-200 truncate">
+            <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/10">
+              <span className="text-[10px] xl:text-[11px] font-semibold text-amber-200 truncate">
                 — {item.displayName}
               </span>
               <WishTypeBadge type={item.type} dark />
