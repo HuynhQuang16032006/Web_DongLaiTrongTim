@@ -43,6 +43,8 @@ interface FoodOrderItem {
   id: string;
   items: string;
   status: string;
+  orderedByName?: string | null;
+  orderedAt?: string | null;
   deliveredByName?: string | null;
   deliveredAt?: string | null;
 }
@@ -84,7 +86,7 @@ interface DashboardData {
     totalCheckedIn: number;
     totalDonations?: number;
     totalRevenue?: number;
-    foodStats?: Record<string, { total: number; delivered: number; pending: number }>;
+    foodStats?: Record<string, { total: number; pending: number; ordered: number; delivered: number }>;
   };
 }
 
@@ -324,6 +326,7 @@ export default function AdminDashboard() {
           : "Chưa check-in";
 
       let pendingDrinks = 0;
+      let orderedDrinks = 0;
       const deliveredDrinks: Record<string, number> = {};
       for (const fo of order.foodOrders || []) {
         if (fo.status === "CANCELLED") continue;
@@ -336,6 +339,8 @@ export default function AdminDashboard() {
         if (fo.status === "DELIVERED") {
           const name = fo.deliveredByName || "Admin";
           deliveredDrinks[name] = (deliveredDrinks[name] || 0) + qty;
+        } else if (fo.status === "ORDERED") {
+          orderedDrinks += qty;
         } else {
           pendingDrinks += qty;
         }
@@ -344,8 +349,11 @@ export default function AdminDashboard() {
       for (const [adminName, qty] of Object.entries(deliveredDrinks)) {
         foodParts.push(`${adminName} - Đã giao ${qty} món`);
       }
+      if (orderedDrinks > 0) {
+        foodParts.push(`Đã order nhà hàng ${orderedDrinks} món (chờ giao)`);
+      }
       if (pendingDrinks > 0) {
-        foodParts.push(`Chờ giao ${pendingDrinks} món`);
+        foodParts.push(`Chờ order nhà hàng ${pendingDrinks} món`);
       }
       const foodSummary =
         order.ticketQuantity === 0
@@ -615,6 +623,7 @@ export default function AdminDashboard() {
     }
 
     let pendingQty = 0;
+    const orderedByAdmin: { adminName: string; qty: number }[] = [];
     const deliveredByAdmin: { adminName: string; qty: number }[] = [];
 
     for (const fo of foodOrders) {
@@ -635,12 +644,20 @@ export default function AdminDashboard() {
         } else {
           deliveredByAdmin.push({ adminName: name, qty });
         }
+      } else if (fo.status === "ORDERED") {
+        const name = fo.orderedByName || "";
+        const existing = orderedByAdmin.find((d) => d.adminName === name);
+        if (existing) {
+          existing.qty += qty;
+        } else {
+          orderedByAdmin.push({ adminName: name, qty });
+        }
       } else {
         pendingQty += qty;
       }
     }
 
-    if (pendingQty === 0 && deliveredByAdmin.length === 0) {
+    if (pendingQty === 0 && orderedByAdmin.length === 0 && deliveredByAdmin.length === 0) {
       return <span className="text-warm-brown text-xs">Chưa gọi</span>;
     }
 
@@ -648,17 +665,28 @@ export default function AdminDashboard() {
       <div className="flex flex-col gap-1.5 items-start">
         {deliveredByAdmin.map((entry, idx) => (
           <span
-            key={entry.adminName || idx}
+            key={`del-${entry.adminName || idx}`}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200"
           >
             <CheckCircle2 size={12} />
             {entry.adminName ? `${entry.adminName} - Đã giao ${entry.qty} món` : `Đã giao ${entry.qty} món`}
           </span>
         ))}
-        {pendingQty > 0 && (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800 border border-purple-200">
+        {orderedByAdmin.map((entry, idx) => (
+          <span
+            key={`ord-${entry.adminName || idx}`}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200"
+          >
             <Coffee size={12} />
-            {deliveredByAdmin.length > 0 ? `Đã gọi ${pendingQty} món (chờ giao)` : `Đã gọi ${pendingQty} món`}
+            {entry.adminName
+              ? `${entry.adminName} - Đã order ${entry.qty} món`
+              : `Đã order nhà hàng ${entry.qty} món`}
+          </span>
+        ))}
+        {pendingQty > 0 && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-900 border border-amber-200">
+            <Coffee size={12} />
+            Chờ order nhà hàng ({pendingQty} món)
           </span>
         )}
       </div>

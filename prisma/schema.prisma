@@ -51,7 +51,10 @@ model FoodOrder {
   tableNumber     String
   items           String    // JSON string of ordered items
   totalAmount     Int
-  status          String    @default("PENDING") // PENDING, DELIVERED
+  status          String    @default("PENDING") // PENDING, ORDERED, DELIVERED, CANCELLED
+  orderedById     String?
+  orderedByName   String?
+  orderedAt       DateTime?
   deliveredById   String?
   deliveredByName String?
   deliveredAt     DateTime?

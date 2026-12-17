@@ -51,21 +51,25 @@ export async function GET(req: Request) {
     });
 
     const foodOrders = await prisma.foodOrder.findMany();
-    const foodStats: Record<string, { total: number; delivered: number; pending: number }> = {};
+    const foodStats: Record<
+      string,
+      { total: number; pending: number; ordered: number; delivered: number }
+    > = {};
     foodOrders.forEach((fo) => {
       if (fo.status === "CANCELLED") return;
       try {
         const items = JSON.parse(fo.items);
-        const isDelivered = fo.status === "DELIVERED";
         items.forEach((item: { name: string; quantity: number }) => {
           const qty = Number(item.quantity) || 0;
           if (!item.name || qty <= 0) return;
           if (!foodStats[item.name]) {
-            foodStats[item.name] = { total: 0, delivered: 0, pending: 0 };
+            foodStats[item.name] = { total: 0, pending: 0, ordered: 0, delivered: 0 };
           }
           foodStats[item.name].total += qty;
-          if (isDelivered) {
+          if (fo.status === "DELIVERED") {
             foodStats[item.name].delivered += qty;
+          } else if (fo.status === "ORDERED") {
+            foodStats[item.name].ordered += qty;
           } else {
             foodStats[item.name].pending += qty;
           }
@@ -99,6 +103,8 @@ export async function GET(req: Request) {
             tableNumber: fo.tableNumber,
             items: fo.items,
             status: fo.status,
+            orderedByName: fo.orderedByName,
+            orderedAt: fo.orderedAt,
             deliveredByName: fo.deliveredByName,
             deliveredAt: fo.deliveredAt,
             createdAt: fo.createdAt,
