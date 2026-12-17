@@ -84,6 +84,24 @@ const STARTER_WISHES: PublicWishItem[] = [
     wishMessage: "Mong mỗi mùa Xuân về, các em luôn thấy yêu thương ở thật gần bên mình.",
     type: "band",
   },
+  {
+    id: "starter-13",
+    displayName: "Đọng Band",
+    wishMessage: "Gửi chút nắng Xuân sớm và thật nhiều bình an đến mái nhà SOS Gò Vấp.",
+    type: "band",
+  },
+  {
+    id: "starter-14",
+    displayName: "Team Kỹ Thuật",
+    wishMessage: "Mong đêm nhạc 09/01 sẽ mang thật nhiều tiếng cười ấm áp đến với các em.",
+    type: "band",
+  },
+  {
+    id: "starter-15",
+    displayName: "BTC Đọng Lại Trong Tim",
+    wishMessage: "Chúc các em một năm 2027 tràn đầy sức khỏe, niềm vui và ước mơ bay xa.",
+    type: "band",
+  },
 ];
 
 type NoteTone = "amber" | "candle" | "rose";
@@ -99,9 +117,9 @@ interface DesktopSlotConfig {
   tone: NoteTone;
 }
 
-// 12 vị trí rải vòng tự nhiên xung quanh trung tâm — đa dạng kích thước, lệch tầng, bay nhẹ lệch nhịp & né nút chat
+// 15 vị trí rải tự nhiên khắp bầu trời Hero — bao quanh trung tâm, đa dạng kích thước, bay nhẹ lệch nhịp & né nút chat
 const DESKTOP_SLOTS: DesktopSlotConfig[] = [
-  // Vòng trên (4 mảnh)
+  // Vòng trên (5 mảnh: 2 trái + 1 giữa trên Show Gây Quỹ + 2 phải)
   {
     posClass: "top-[3.5%] left-[1.8%] xl:left-[2.8%]",
     tiltClass: "-rotate-2",
@@ -113,9 +131,9 @@ const DESKTOP_SLOTS: DesktopSlotConfig[] = [
     tone: "amber",
   },
   {
-    posClass: "top-[5%] left-[21%] xl:left-[22.5%]",
+    posClass: "top-[5%] left-[20%] xl:left-[21.5%]",
     tiltClass: "rotate-1",
-    widthClass: "max-w-[190px] xl:max-w-[215px]",
+    widthClass: "max-w-[185px] xl:max-w-[210px]",
     depthClass: "opacity-80",
     floatClass: "wish-float-b",
     delay: "-1.8s",
@@ -123,11 +141,22 @@ const DESKTOP_SLOTS: DesktopSlotConfig[] = [
     tone: "candle",
   },
   {
-    posClass: "top-[3.2%] right-[21%] xl:right-[23%]",
+    // Chỗ trống #1: Phía trên "SHOW ÂM NHẠC GÂY QUỸ"
+    posClass: "top-[4%] left-[41.5%] xl:left-[42.5%]",
     tiltClass: "-rotate-1",
-    widthClass: "max-w-[195px] xl:max-w-[218px]",
+    widthClass: "max-w-[185px] xl:max-w-[210px]",
     depthClass: "opacity-80",
     floatClass: "wish-float-a",
+    delay: "-2.3s",
+    duration: "8.0s",
+    tone: "amber",
+  },
+  {
+    posClass: "top-[3.2%] right-[20%] xl:right-[21.5%]",
+    tiltClass: "rotate-2",
+    widthClass: "max-w-[188px] xl:max-w-[212px]",
+    depthClass: "opacity-80",
+    floatClass: "wish-float-b",
     delay: "-3.1s",
     duration: "7.8s",
     tone: "rose",
@@ -137,36 +166,47 @@ const DESKTOP_SLOTS: DesktopSlotConfig[] = [
     tiltClass: "rotate-2",
     widthClass: "max-w-[190px] xl:max-w-[215px]",
     depthClass: "opacity-95",
-    floatClass: "wish-float-b",
+    floatClass: "wish-float-a",
     delay: "-0.9s",
     duration: "8.9s",
     tone: "amber",
   },
-  // 2 bên cánh (4 mảnh so le)
+  // 2 bên cánh (6 mảnh so le — thêm 1 mảnh bên trái ô Thời gian & 1 mảnh bên phải chữ TIM)
   {
-    posClass: "top-[27%] left-[5%] xl:left-[7%]",
+    posClass: "top-[25%] left-[3.5%] xl:left-[5%]",
     tiltClass: "rotate-2",
-    widthClass: "max-w-[185px] xl:max-w-[210px]",
-    depthClass: "opacity-88",
+    widthClass: "max-w-[185px] xl:max-w-[208px]",
+    depthClass: "opacity-90",
     floatClass: "wish-float-b",
     delay: "-2.4s",
     duration: "8.1s",
     tone: "rose",
   },
   {
-    posClass: "top-[52%] left-[1.6%] xl:left-[2.2%]",
+    // Chỗ trống #2: Bên trái ô Thời gian
+    posClass: "top-[47%] left-[16%] xl:left-[17.5%]",
     tiltClass: "-rotate-2",
-    widthClass: "max-w-[192px] xl:max-w-[218px]",
-    depthClass: "opacity-95",
+    widthClass: "max-w-[172px] xl:max-w-[194px]",
+    depthClass: "opacity-80",
     floatClass: "wish-float-a",
+    delay: "-1.1s",
+    duration: "8.7s",
+    tone: "amber",
+  },
+  {
+    posClass: "top-[61%] left-[1.5%] xl:left-[2%]",
+    tiltClass: "-rotate-1",
+    widthClass: "max-w-[182px] xl:max-w-[205px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-b",
     delay: "-4.2s",
     duration: "7.6s",
     tone: "candle",
   },
   {
-    posClass: "top-[28.5%] right-[1.8%] xl:right-[2.6%]",
+    posClass: "top-[26%] right-[1.5%] xl:right-[2.5%]",
     tiltClass: "-rotate-2",
-    widthClass: "max-w-[188px] xl:max-w-[212px]",
+    widthClass: "max-w-[184px] xl:max-w-[208px]",
     depthClass: "opacity-95",
     floatClass: "wish-float-a",
     delay: "-1.5s",
@@ -174,11 +214,22 @@ const DESKTOP_SLOTS: DesktopSlotConfig[] = [
     tone: "candle",
   },
   {
-    posClass: "top-[50%] right-[6.5%] xl:right-[8%]",
+    // Chỗ trống #3: Bên phải chữ TIM
+    posClass: "top-[31%] right-[17.8%] xl:right-[19%]",
     tiltClass: "rotate-2",
-    widthClass: "max-w-[186px] xl:max-w-[210px]",
-    depthClass: "opacity-88",
+    widthClass: "max-w-[174px] xl:max-w-[196px]",
+    depthClass: "opacity-80",
     floatClass: "wish-float-b",
+    delay: "-3.4s",
+    duration: "8.2s",
+    tone: "rose",
+  },
+  {
+    posClass: "top-[52%] right-[5%] xl:right-[6.5%]",
+    tiltClass: "rotate-1",
+    widthClass: "max-w-[184px] xl:max-w-[208px]",
+    depthClass: "opacity-90",
+    floatClass: "wish-float-a",
     delay: "-3.6s",
     duration: "7.4s",
     tone: "amber",
