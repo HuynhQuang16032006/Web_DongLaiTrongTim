@@ -26,20 +26,20 @@ const STARTER_WISHES: PublicWishItem[] = [
   },
   {
     id: "starter-3",
-    displayName: "Đọng Band",
+    displayName: "Huỳnh Quang — Trưởng BTC",
     wishMessage: "Chúc các em năm mới học thật giỏi, bình an và luôn có thật nhiều vòng tay yêu thương bên cạnh.",
     type: "band",
   },
   {
     id: "starter-4",
-    displayName: "BTC Đọng Lại Trong Tim",
+    displayName: "Ekip Đọng Band",
     wishMessage: "Mỗi tấm vé, mỗi lời chúc của khán giả đều là một phần quà Xuân ngọt ngào gửi trọn về Làng SOS Gò Vấp.",
     type: "band",
   },
   {
     id: "starter-5",
     displayName: "Đọng Band",
-    wishMessage: "Mong mùa Xuân 2027 sẽ mang đến thật nhiều niềm vui nhỏ bé và những ngày nắng ấm cho các em.",
+    wishMessage: "Mong mùa Xuân 2027 sẽ mang đến thật nhiều niềm vui nhỏ bé và những ngày nắng ấm cho các em nhỏ.",
     type: "band",
   },
   {
@@ -50,14 +50,14 @@ const STARTER_WISHES: PublicWishItem[] = [
   },
 ];
 
-// 6 vị trí an toàn ở 2 bên cánh trái/phải Hero trên màn hình lớn (tuyệt đối không đè khối chữ trung tâm)
+// 6 vị trí an toàn ở 2 bên cánh trái/phải Hero từ màn hình laptop (lg: 1024px+) trở lên
 const DESKTOP_SLOTS = [
-  { className: "top-[12%] left-[2.5%] -rotate-2" },
-  { className: "top-[44%] left-[1.8%] rotate-1" },
-  { className: "bottom-[11%] left-[3.5%] -rotate-1" },
-  { className: "top-[13%] right-[2.5%] rotate-2" },
-  { className: "top-[45%] right-[1.8%] -rotate-1" },
-  { className: "bottom-[11%] right-[3.5%] rotate-2" },
+  { className: "top-[10%] left-[1.5%] 2xl:left-[3%] -rotate-2" },
+  { className: "top-[42%] left-[1.2%] 2xl:left-[2%] rotate-1" },
+  { className: "bottom-[9%] left-[2%] 2xl:left-[3.5%] -rotate-1" },
+  { className: "top-[11%] right-[1.5%] 2xl:right-[3%] rotate-2" },
+  { className: "top-[43%] right-[1.2%] 2xl:right-[2%] -rotate-1" },
+  { className: "bottom-[9%] right-[2%] 2xl:right-[3.5%] rotate-2" },
 ];
 
 export function usePublicWishes() {
@@ -159,7 +159,7 @@ export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[]
 
   return (
     <div
-      className="hidden xl:block pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      className="hidden lg:block pointer-events-none absolute inset-0 z-10 overflow-hidden"
       aria-label="Lời chúc gửi đến Làng Trẻ em SOS Gò Vấp"
     >
       {visibleCards.map((item, idx) => {
@@ -169,13 +169,13 @@ export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[]
             key={`${item.id}-${idx}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
-            className={`pointer-events-auto absolute ${slot.className} w-[235px] 2xl:w-[270px] p-4 rounded-2xl bg-white/[0.07] hover:bg-white/[0.15] border border-amber-200/15 hover:border-amber-200/40 backdrop-blur-md shadow-xl transition-all duration-500 hover:scale-105 hover:rotate-0 hover:z-30 text-left animate-in fade-in`}
+            className={`pointer-events-auto absolute ${slot.className} w-[205px] xl:w-[240px] 2xl:w-[270px] p-3.5 xl:p-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.16] border border-amber-200/20 hover:border-amber-200/45 backdrop-blur-md shadow-xl transition-all duration-500 hover:scale-105 hover:rotate-0 hover:z-30 text-left animate-in fade-in`}
           >
-            <p className="text-warm-cream/90 text-xs 2xl:text-[13px] leading-relaxed italic line-clamp-3 mb-2.5">
+            <p className="text-warm-cream/90 text-[11px] xl:text-xs 2xl:text-[13px] leading-relaxed italic line-clamp-3 mb-2.5">
               &ldquo;{item.wishMessage}&rdquo;
             </p>
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-              <span className="text-xs font-semibold text-amber-200 truncate">
+              <span className="text-[11px] xl:text-xs font-semibold text-amber-200 truncate">
                 — {item.displayName}
               </span>
               <WishTypeBadge type={item.type} dark />
@@ -205,7 +205,7 @@ export function HeroMobileWishTicker({ wishes }: { wishes: PublicWishItem[] }) {
   if (!current) return null;
 
   return (
-    <div className="xl:hidden mt-8 max-w-md mx-auto">
+    <div className="lg:hidden mt-8 max-w-md mx-auto">
       <div
         key={current.id}
         className="p-4 rounded-2xl bg-white/[0.08] border border-amber-200/20 backdrop-blur-md text-left shadow-lg animate-in fade-in duration-500"
@@ -238,9 +238,8 @@ export function WishesWallSection({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  // Nếu đã có lời chúc thật từ khán giả thì hiển thị toàn bộ danh sách lời chúc thật;
-  // nếu chưa có ai thanh toán gửi lời chúc thì hiện 3 lời chúc mở màn của Đọng Band
-  const wallList = realWishes.length > 0 ? realWishes : displayPool.slice(0, 3);
+  // Luôn hiển thị đầy đặn ít nhất 6 lời chúc (ưu tiên lời chúc thật lên đầu, bù bằng lời chúc mở màn của Đọng Band)
+  const wallList = displayPool;
   const visibleItems = expanded ? wallList : wallList.slice(0, 6);
   const hasMore = wallList.length > 6;
 

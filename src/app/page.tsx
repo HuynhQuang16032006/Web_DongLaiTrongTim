@@ -37,7 +37,7 @@ export default function Home() {
         {/* 6 khung lời chúc kính mờ rải 2 bên cánh (Desktop) */}
         <HeroDesktopFloatingWishes wishes={displayPool} />
 
-        <div className="relative z-20 container mx-auto px-4 max-w-3xl text-center text-white py-20 animate-in fade-in slide-in-from-bottom-8 duration-1000">
+        <div className="relative z-20 container mx-auto px-4 max-w-xl xl:max-w-2xl 2xl:max-w-3xl text-center text-white py-20 animate-in fade-in slide-in-from-bottom-8 duration-1000">
           <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/10 border border-white/20 text-warm-cream text-sm font-medium mb-8 backdrop-blur-md uppercase tracking-widest shadow-xl">
             <Sparkles size={16} className="text-warm-orange-light" />
             Show Âm Nhạc Gây Quỹ
