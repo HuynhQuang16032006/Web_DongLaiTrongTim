@@ -15,94 +15,237 @@ const STARTER_WISHES: PublicWishItem[] = [
   {
     id: "starter-1",
     displayName: "Đọng Band",
-    wishMessage: "Chúc các em nhỏ Làng SOS Gò Vấp một mùa Tết thật ấm áp, mạnh khỏe và rạng rỡ nụ cười!",
+    wishMessage: "Chúc các em nhỏ Làng SOS một mùa Tết thật ấm áp và rạng rỡ nụ cười!",
     type: "band",
   },
   {
     id: "starter-2",
     displayName: "BTC Đọng Lại Trong Tim",
-    wishMessage: "Gói chuyện năm qua – Mở mùa thương mới. Mong từng giai điệu sẽ gửi thật nhiều yêu thương đến các em.",
+    wishMessage: "Gói chuyện năm qua – Mở mùa thương mới, gửi trọn yêu thương về Làng.",
     type: "band",
   },
   {
     id: "starter-3",
-    displayName: "Huỳnh Quang — Trưởng BTC",
-    wishMessage: "Chúc các em năm mới học thật giỏi, bình an và luôn có thật nhiều vòng tay yêu thương bên cạnh.",
+    displayName: "Huỳnh Quang",
+    wishMessage: "Chúc các em năm mới học thật giỏi, bình an và luôn có vòng tay yêu thương.",
     type: "band",
   },
   {
     id: "starter-4",
     displayName: "Ekip Đọng Band",
-    wishMessage: "Mỗi tấm vé, mỗi lời chúc của khán giả đều là một phần quà Xuân ngọt ngào gửi về Làng SOS.",
+    wishMessage: "Mỗi tấm vé, mỗi lời chúc đều là một phần quà Xuân ngọt ngào gửi các em.",
     type: "band",
   },
   {
     id: "starter-5",
-    displayName: "Team Âm Nhạc — Đọng",
-    wishMessage: "Mong mùa Xuân 2027 sẽ mang đến thật nhiều niềm vui nhỏ bé và những ngày nắng ấm cho các em.",
+    displayName: "Team Âm Nhạc",
+    wishMessage: "Mong Xuân 2027 mang thật nhiều niềm vui nhỏ và nắng ấm đến mái nhà SOS.",
     type: "band",
   },
   {
     id: "starter-6",
     displayName: "Team Truyền Thông",
-    wishMessage: "Cảm ơn những tấm lòng đã chọn lắng nghe và sẻ chia cùng Đọng Band trong đêm nhạc năm nay.",
+    wishMessage: "Cảm ơn những tấm lòng đã lắng nghe và sẻ chia cùng Đọng Band năm nay.",
     type: "band",
   },
   {
     id: "starter-7",
-    displayName: "Thành viên Đọng Band",
-    wishMessage: "Chúc các em luôn giữ được sự hồn nhiên, ước mơ thật lớn và tự tin bước vào năm mới 2027.",
+    displayName: "Đọng Band",
+    wishMessage: "Chúc các em luôn hồn nhiên, mơ thật lớn và tự tin đón năm mới 2027.",
     type: "band",
   },
   {
     id: "starter-8",
-    displayName: "Đọng Band",
-    wishMessage: "Hy vọng tiếng đàn acoustic đêm 09/01 sẽ nối dài thêm thật nhiều hơi ấm đến mái nhà SOS Gò Vấp.",
+    displayName: "Acoustic Night",
+    wishMessage: "Mong tiếng đàn đêm 09/01 sẽ nối dài hơi ấm đến các em nhỏ Gò Vấp.",
     type: "band",
   },
   {
     id: "starter-9",
     displayName: "Ekip Hậu Cần",
-    wishMessage: "Chúc các em một cái Tết đủ đầy bánh mứt, áo mới và thật nhiều tiếng cười giòn tan bên nhau.",
+    wishMessage: "Chúc các em một cái Tết đủ đầy bánh mứt, áo mới và tiếng cười giòn tan.",
     type: "band",
   },
   {
     id: "starter-10",
     displayName: "BTC Đọng Lại Trong Tim",
-    wishMessage: "Một chút sẻ chia hôm nay, đọng lại thành kỷ niệm thật đẹp trong tim của cả người trao lẫn người nhận.",
+    wishMessage: "Một chút sẻ chia hôm nay, đọng lại thành kỷ niệm thật đẹp trong tim.",
     type: "band",
   },
   {
     id: "starter-11",
-    displayName: "Thành viên Đọng Band",
-    wishMessage: "Gửi ngàn cái ôm ấm áp đến các em nhỏ! Chúc năm mới thật nhiều sức khỏe và điều diệu kỳ.",
+    displayName: "Đọng Band",
+    wishMessage: "Gửi ngàn cái ôm ấm áp và thật nhiều điều diệu kỳ đến các em nhỏ!",
     type: "band",
   },
   {
     id: "starter-12",
-    displayName: "Đọng Band",
-    wishMessage: "Mong rằng mỗi mùa Xuân về, các em luôn cảm nhận được tình thương từ cộng đồng luôn ở cạnh bên.",
+    displayName: "Ekip Đọng Band",
+    wishMessage: "Mong mỗi mùa Xuân về, các em luôn thấy yêu thương ở thật gần bên mình.",
     type: "band",
   },
 ];
 
-// 12 vị trí rải vòng tự nhiên xung quanh khối chữ trung tâm (cố tình lệch tầng, lệch góc, né nút chat góc phải dưới)
-const DESKTOP_SLOTS = [
-  // Vòng trên (4 khung lệch tầng)
-  { className: "top-[3.5%] left-[1.5%] xl:left-[2.5%] -rotate-3 opacity-95" },
-  { className: "top-[5%] left-[20%] xl:left-[22%] rotate-2 opacity-80" },
-  { className: "top-[3%] right-[20.5%] xl:right-[22.5%] -rotate-2 opacity-80" },
-  { className: "top-[6.5%] right-[2%] xl:right-[3%] rotate-3 opacity-95" },
-  // 2 bên cánh (4 khung so le chiều ngang & chiều cao)
-  { className: "top-[27%] left-[5.5%] xl:left-[7.5%] rotate-2 opacity-90" },
-  { className: "top-[52%] left-[1.5%] xl:left-[2%] -rotate-2 opacity-95" },
-  { className: "top-[29%] right-[1.5%] xl:right-[2.5%] -rotate-2 opacity-95" },
-  { className: "top-[50%] right-[7%] xl:right-[8.5%] rotate-2 opacity-90" },
-  // Vòng dưới (4 khung so le, khung phải dưới chủ động dịch trái & nâng nhẹ để né bong bóng Zalo/Messenger)
-  { className: "bottom-[4.5%] left-[2.5%] xl:left-[3.5%] rotate-1 opacity-95" },
-  { className: "bottom-[5%] left-[21%] xl:left-[23%] -rotate-2 opacity-80" },
-  { className: "bottom-[4%] right-[24%] xl:right-[25%] rotate-2 opacity-80" },
-  { className: "bottom-[12%] right-[7%] xl:right-[7.5%] -rotate-3 opacity-95" },
+type NoteTone = "amber" | "candle" | "rose";
+
+interface DesktopSlotConfig {
+  posClass: string;
+  tiltClass: string;
+  widthClass: string;
+  depthClass: string;
+  floatClass: "wish-float-a" | "wish-float-b";
+  delay: string;
+  duration: string;
+  tone: NoteTone;
+}
+
+// 12 vị trí rải vòng tự nhiên xung quanh trung tâm — đa dạng kích thước, lệch tầng, bay nhẹ lệch nhịp & né nút chat
+const DESKTOP_SLOTS: DesktopSlotConfig[] = [
+  // Vòng trên (4 mảnh)
+  {
+    posClass: "top-[3.5%] left-[1.8%] xl:left-[2.8%]",
+    tiltClass: "-rotate-2",
+    widthClass: "max-w-[195px] xl:max-w-[220px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-a",
+    delay: "0s",
+    duration: "7.2s",
+    tone: "amber",
+  },
+  {
+    posClass: "top-[5%] left-[21%] xl:left-[22.5%]",
+    tiltClass: "rotate-1",
+    widthClass: "max-w-[190px] xl:max-w-[215px]",
+    depthClass: "opacity-80",
+    floatClass: "wish-float-b",
+    delay: "-1.8s",
+    duration: "8.4s",
+    tone: "candle",
+  },
+  {
+    posClass: "top-[3.2%] right-[21%] xl:right-[23%]",
+    tiltClass: "-rotate-1",
+    widthClass: "max-w-[195px] xl:max-w-[218px]",
+    depthClass: "opacity-80",
+    floatClass: "wish-float-a",
+    delay: "-3.1s",
+    duration: "7.8s",
+    tone: "rose",
+  },
+  {
+    posClass: "top-[6.8%] right-[2%] xl:right-[3%]",
+    tiltClass: "rotate-2",
+    widthClass: "max-w-[190px] xl:max-w-[215px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-b",
+    delay: "-0.9s",
+    duration: "8.9s",
+    tone: "amber",
+  },
+  // 2 bên cánh (4 mảnh so le)
+  {
+    posClass: "top-[27%] left-[5%] xl:left-[7%]",
+    tiltClass: "rotate-2",
+    widthClass: "max-w-[185px] xl:max-w-[210px]",
+    depthClass: "opacity-88",
+    floatClass: "wish-float-b",
+    delay: "-2.4s",
+    duration: "8.1s",
+    tone: "rose",
+  },
+  {
+    posClass: "top-[52%] left-[1.6%] xl:left-[2.2%]",
+    tiltClass: "-rotate-2",
+    widthClass: "max-w-[192px] xl:max-w-[218px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-a",
+    delay: "-4.2s",
+    duration: "7.6s",
+    tone: "candle",
+  },
+  {
+    posClass: "top-[28.5%] right-[1.8%] xl:right-[2.6%]",
+    tiltClass: "-rotate-2",
+    widthClass: "max-w-[188px] xl:max-w-[212px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-a",
+    delay: "-1.5s",
+    duration: "8.6s",
+    tone: "candle",
+  },
+  {
+    posClass: "top-[50%] right-[6.5%] xl:right-[8%]",
+    tiltClass: "rotate-2",
+    widthClass: "max-w-[186px] xl:max-w-[210px]",
+    depthClass: "opacity-88",
+    floatClass: "wish-float-b",
+    delay: "-3.6s",
+    duration: "7.4s",
+    tone: "amber",
+  },
+  // Vòng dưới (4 mảnh so le, né bong bóng Zalo/Messenger ở góc phải dưới)
+  {
+    posClass: "bottom-[4.5%] left-[2.5%] xl:left-[3.5%]",
+    tiltClass: "rotate-1",
+    widthClass: "max-w-[195px] xl:max-w-[218px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-b",
+    delay: "-2.1s",
+    duration: "8.8s",
+    tone: "amber",
+  },
+  {
+    posClass: "bottom-[5%] left-[21.5%] xl:left-[23.5%]",
+    tiltClass: "-rotate-2",
+    widthClass: "max-w-[188px] xl:max-w-[212px]",
+    depthClass: "opacity-80",
+    floatClass: "wish-float-a",
+    delay: "-0.7s",
+    duration: "7.9s",
+    tone: "rose",
+  },
+  {
+    posClass: "bottom-[4.2%] right-[24.5%] xl:right-[25.5%]",
+    tiltClass: "rotate-1",
+    widthClass: "max-w-[188px] xl:max-w-[210px]",
+    depthClass: "opacity-80",
+    floatClass: "wish-float-b",
+    delay: "-4.5s",
+    duration: "8.3s",
+    tone: "candle",
+  },
+  {
+    posClass: "bottom-[12.5%] right-[7%] xl:right-[7.5%]",
+    tiltClass: "-rotate-2",
+    widthClass: "max-w-[190px] xl:max-w-[215px]",
+    depthClass: "opacity-95",
+    floatClass: "wish-float-a",
+    delay: "-2.9s",
+    duration: "7.5s",
+    tone: "rose",
+  },
+];
+
+const TONE_STYLES: Record<NoteTone, string> = {
+  amber:
+    "bg-gradient-to-br from-amber-300/[0.11] via-amber-500/[0.04] to-white/[0.02] border-amber-200/25 shadow-[0_10px_30px_rgba(245,158,11,0.09)] hover:border-amber-200/60 hover:shadow-[0_14px_36px_rgba(245,158,11,0.22)]",
+  candle:
+    "bg-gradient-to-br from-[#FFF8EB]/[0.11] via-warm-orange/[0.05] to-white/[0.02] border-warm-cream/20 shadow-[0_10px_30px_rgba(253,251,247,0.06)] hover:border-warm-orange-light/60 hover:shadow-[0_14px_36px_rgba(212,123,74,0.22)]",
+  rose:
+    "bg-gradient-to-br from-rose-300/[0.10] via-amber-400/[0.04] to-white/[0.02] border-rose-200/20 shadow-[0_10px_30px_rgba(251,113,133,0.08)] hover:border-rose-200/55 hover:shadow-[0_14px_36px_rgba(251,113,133,0.20)]",
+};
+
+// Các đốm sáng đom đóm ấm li ti tạo chiều sâu đêm nhạc acoustic
+const FIREFLIES = [
+  { top: "14%", left: "16%", size: "w-1.5 h-1.5", delay: "0s" },
+  { top: "22%", left: "34%", size: "w-1 h-1", delay: "1.2s" },
+  { top: "18%", right: "18%", size: "w-1.5 h-1.5", delay: "0.7s" },
+  { top: "38%", left: "24%", size: "w-1 h-1", delay: "2.1s" },
+  { top: "42%", right: "23%", size: "w-1.5 h-1.5", delay: "1.6s" },
+  { top: "68%", left: "19%", size: "w-1 h-1", delay: "0.4s" },
+  { top: "74%", right: "19%", size: "w-1.5 h-1.5", delay: "2.6s" },
+  { top: "86%", left: "44%", size: "w-1 h-1", delay: "1.9s" },
+  { top: "12%", left: "52%", size: "w-1 h-1", delay: "2.9s" },
 ];
 
 export function usePublicWishes() {
@@ -176,9 +319,31 @@ function WishTypeBadge({ type, dark = false }: { type: PublicWishItem["type"]; d
   );
 }
 
+function WishSubtleMarker({ type }: { type: PublicWishItem["type"] }) {
+  if (type === "donation") {
+    return (
+      <span className="text-rose-300 text-[10px] leading-none drop-shadow-[0_0_6px_rgba(251,113,133,0.7)]" aria-hidden="true">
+        ♥
+      </span>
+    );
+  }
+  if (type === "ticket") {
+    return (
+      <span className="text-warm-orange-light text-[10px] leading-none drop-shadow-[0_0_6px_rgba(245,176,118,0.7)]" aria-hidden="true">
+        ♪
+      </span>
+    );
+  }
+  return (
+    <span className="text-amber-300 text-[10px] leading-none drop-shadow-[0_0_6px_rgba(252,211,77,0.75)]" aria-hidden="true">
+      ✦
+    </span>
+  );
+}
+
 /**
- * 12 khung lời chúc kính mờ rải vòng tự nhiên xung quanh Hero (Desktop lg+)
- * Không cản trở chữ trung tâm hay nút chat, tự xoay vòng mượt khi có >12 lời chúc
+ * 12 mảnh lời chúc bay nhẹ phát sáng ấm (Floating Glow Notes) rải vòng tự nhiên xung quanh Hero (Desktop lg+)
+ * Không cắt chữ, không lặp badge, bồng bềnh nhẹ nhàng, rê chuột vào là dừng bay & sáng nổi bật
  */
 export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[] }) {
   const [pageOffset, setPageOffset] = useState(0);
@@ -189,7 +354,7 @@ export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[]
     if (wishes.length <= slotCount || isPaused) return;
     const timer = setInterval(() => {
       setPageOffset((prev) => (prev + slotCount) % wishes.length);
-    }, 8000);
+    }, 9000);
     return () => clearInterval(timer);
   }, [wishes.length, slotCount, isPaused]);
 
@@ -208,6 +373,20 @@ export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[]
       className="hidden lg:block pointer-events-none absolute inset-0 z-10 overflow-hidden"
       aria-label="Lời chúc gửi đến Làng Trẻ em SOS Gò Vấp"
     >
+      {/* Đốm sáng đom đóm ấm li ti như ánh đèn sân khấu acoustic */}
+      {FIREFLIES.map((dot, i) => (
+        <span
+          key={i}
+          className={`firefly-dot absolute rounded-full bg-amber-200/80 shadow-[0_0_10px_2px_rgba(251,191,36,0.55)] ${dot.size}`}
+          style={{
+            top: dot.top,
+            left: dot.left,
+            right: dot.right,
+            animationDelay: dot.delay,
+          }}
+        />
+      ))}
+
       {visibleCards.map((item, idx) => {
         const slot = DESKTOP_SLOTS[idx];
         return (
@@ -215,16 +394,26 @@ export function HeroDesktopFloatingWishes({ wishes }: { wishes: PublicWishItem[]
             key={`${item.id}-${idx}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
-            className={`group pointer-events-auto absolute ${slot.className} w-[178px] xl:w-[198px] 2xl:w-[225px] p-2.5 xl:p-3 rounded-xl xl:rounded-2xl bg-white/[0.07] hover:bg-warm-dark/95 hover:opacity-100 border border-amber-200/20 hover:border-amber-200/55 backdrop-blur-md shadow-xl transition-all duration-300 hover:scale-105 hover:rotate-0 hover:z-30 text-left animate-in fade-in`}
+            className={`pointer-events-auto absolute ${slot.posClass} ${slot.floatClass} hover:z-30`}
+            style={{
+              animationDelay: slot.delay,
+              animationDuration: slot.duration,
+            }}
           >
-            <p className="text-warm-cream/90 text-[10.5px] xl:text-[11.5px] 2xl:text-xs leading-snug italic line-clamp-2 group-hover:line-clamp-none mb-2">
-              &ldquo;{item.wishMessage}&rdquo;
-            </p>
-            <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/10">
-              <span className="text-[10px] xl:text-[11px] font-semibold text-amber-200 truncate">
-                — {item.displayName}
-              </span>
-              <WishTypeBadge type={item.type} dark />
+            <div
+              className={`group ${slot.tiltClass} ${slot.widthClass} ${slot.depthClass} ${TONE_STYLES[slot.tone]} px-3.5 py-2.5 xl:px-4 xl:py-3 rounded-2xl border backdrop-blur-md transition-all duration-300 hover:rotate-0 hover:scale-105 hover:opacity-100 hover:bg-[#3A1E17]/95 text-left`}
+            >
+              <p className="text-warm-cream/95 text-[11px] xl:text-[12px] leading-relaxed italic line-clamp-3 group-hover:line-clamp-none">
+                <span className="text-amber-300/80 font-serif not-italic mr-0.5">&ldquo;</span>
+                {item.wishMessage}
+                <span className="text-amber-300/80 font-serif not-italic ml-0.5">&rdquo;</span>
+              </p>
+              <div className="mt-1.5 flex items-center justify-end gap-1.5">
+                <WishSubtleMarker type={item.type} />
+                <span className="text-[10.5px] xl:text-[11px] font-medium text-amber-200/90 tracking-wide">
+                  {item.displayName}
+                </span>
+              </div>
             </div>
           </div>
         );
@@ -251,19 +440,21 @@ export function HeroMobileWishTicker({ wishes }: { wishes: PublicWishItem[] }) {
   if (!current) return null;
 
   return (
-    <div className="lg:hidden mt-8 max-w-md mx-auto">
+    <div className="lg:hidden mt-6 max-w-md mx-auto">
       <div
         key={current.id}
-        className="p-4 rounded-2xl bg-white/[0.08] border border-amber-200/20 backdrop-blur-md text-left shadow-lg animate-in fade-in duration-500"
+        className="px-4 py-3 rounded-2xl bg-gradient-to-br from-amber-300/[0.11] via-warm-orange/[0.05] to-white/[0.02] border border-amber-200/25 backdrop-blur-md text-left shadow-lg animate-in fade-in duration-500"
       >
-        <p className="text-warm-cream/90 text-xs sm:text-sm leading-relaxed italic mb-2.5">
-          &ldquo;{current.wishMessage}&rdquo;
+        <p className="text-warm-cream/95 text-xs sm:text-sm leading-relaxed italic">
+          <span className="text-amber-300/80 font-serif not-italic mr-0.5">&ldquo;</span>
+          {current.wishMessage}
+          <span className="text-amber-300/80 font-serif not-italic ml-0.5">&rdquo;</span>
         </p>
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-          <span className="text-xs font-semibold text-amber-200 truncate">
-            — {current.displayName}
+        <div className="mt-2 flex items-center justify-end gap-1.5">
+          <WishSubtleMarker type={current.type} />
+          <span className="text-xs font-medium text-amber-200/90 tracking-wide">
+            {current.displayName}
           </span>
-          <WishTypeBadge type={current.type} dark />
         </div>
       </div>
     </div>
