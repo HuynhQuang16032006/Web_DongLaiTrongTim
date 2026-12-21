@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import axios from "axios";
 import {
   Search,
@@ -62,6 +62,11 @@ function extractExactOrderCode(raw: string): string | null {
   return match ? match[0] : null;
 }
 
+function extractOrderCodeFromScan(raw: string): string | null {
+  const match = raw.trim().match(/DLTT[a-zA-Z0-9]{6}/i);
+  return match ? match[0].toUpperCase() : null;
+}
+
 export default function CheckinPage() {
   const [currentAdmin, setCurrentAdmin] = useState<CurrentAdmin | null>(null);
   const [allPaidOrders, setAllPaidOrders] = useState<CheckinOrder[]>([]);
@@ -78,6 +83,8 @@ export default function CheckinPage() {
   const [checkinCount, setCheckinCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const fetchingOrdersRef = useRef(false);
+  const activeOrderCodeRef = useRef<string | null>(null);
   const router = useRouter();
 
   const fetchMe = useCallback(async () => {
@@ -91,6 +98,8 @@ export default function CheckinPage() {
 
   const fetchPaidOrders = useCallback(
     async (manual = false) => {
+      if (!manual && fetchingOrdersRef.current) return;
+      fetchingOrdersRef.current = true;
       if (manual) setSyncing(true);
       try {
         const res = await axios.get(`/api/admin/checkin?all=1&t=${Date.now()}`);
@@ -101,6 +110,7 @@ export default function CheckinPage() {
           router.push("/admin");
         }
       } finally {
+        fetchingOrdersRef.current = false;
         setLoadingList(false);
         if (manual) setSyncing(false);
       }
@@ -112,9 +122,21 @@ export default function CheckinPage() {
     fetchMe();
     fetchPaidOrders();
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchPaidOrders(false);
-    }, 5000); // Tự động đồng bộ ngầm mỗi 5 giây giữa các máy Staff
-    return () => clearInterval(interval);
+    }, 6000); // Tự động đồng bộ ngầm mỗi 6 giây khi tab đang mở
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchPaidOrders(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [fetchMe, fetchPaidOrders]);
 
   const handleLogout = async () => {
@@ -125,6 +147,7 @@ export default function CheckinPage() {
   };
 
   const selectOrderForCheckin = useCallback((order: CheckinOrder) => {
+    activeOrderCodeRef.current = order.orderCode;
     setOrderInfo(order);
     setSuccessMsg("");
     setError("");
@@ -137,14 +160,46 @@ export default function CheckinPage() {
     }
   }, []);
 
-  // Xử lý khi quét QR bằng camera / chọn ảnh vé (hoặc bấm Enter khi gõ đủ mã vé 10 ký tự DLTTxxxxxx)
+  // Xử lý khi quét QR bằng camera / chọn ảnh vé (ưu tiên tra tức thì 0ms trong danh sách đã tải sẵn trên máy)
   const lookupExactCode = useCallback(
     async (rawCode: string) => {
       const cleaned = rawCode.trim();
       if (!cleaned) return;
 
+      const scannedCode = extractOrderCodeFromScan(cleaned);
+      const localFound = scannedCode
+        ? allPaidOrders.find((o) => o.orderCode === scannedCode)
+        : undefined;
+
+      if (localFound) {
+        // Hiện tên khách và form xác nhận TỨC THÌ 0ms không phải đợi mạng
+        selectOrderForCheckin(localFound);
+
+        // Đồng bộ ngầm số lượt check-in mới nhất từ server (tránh lệch nếu Staff khác vừa quét 1-2 giây trước)
+        axios
+          .get(`/api/admin/checkin?code=${encodeURIComponent(localFound.orderCode)}&t=${Date.now()}`)
+          .then((res) => {
+            const fresh: CheckinOrder | undefined = res.data?.order || res.data;
+            if (fresh && fresh.orderCode === activeOrderCodeRef.current) {
+              setOrderInfo(fresh);
+              setCheckinCount((prev) => {
+                const available = fresh.ticketQuantity - fresh.checkedInCount;
+                if (available <= 0) return 1;
+                return Math.min(prev, available);
+              });
+              setAllPaidOrders((prevList) =>
+                prevList.map((item) => (item.orderCode === fresh.orderCode ? fresh : item))
+              );
+            }
+          })
+          .catch(() => {});
+        return;
+      }
+
+      // Dự phòng gọi server nếu là vé mới vừa thanh toán vài giây chưa kịp đồng bộ hoặc mã không hợp lệ
       setScanningLoading(true);
       setError("");
+      activeOrderCodeRef.current = null;
       setOrderInfo(null);
       setSuccessMsg("");
 
@@ -165,7 +220,7 @@ export default function CheckinPage() {
         setScanningLoading(false);
       }
     },
-    [selectOrderForCheckin]
+    [allPaidOrders, selectOrderForCheckin]
   );
 
   // Thống kê nhanh hiển thị trên header
@@ -235,10 +290,25 @@ export default function CheckinPage() {
         orderCode: orderInfo.orderCode,
         checkinCount,
       });
+      const checkedCode = orderInfo.orderCode;
+      const checkedQty = checkinCount;
       playSuccessBeep();
       setSuccessMsg(res.data.message);
+      activeOrderCodeRef.current = null;
       setOrderInfo(null);
       setSearchQuery("");
+      // Cập nhật ngay trên danh sách máy để số liệu Header và danh sách phản hồi tức thì
+      setAllPaidOrders((prevList) =>
+        prevList.map((item) => {
+          if (item.orderCode !== checkedCode) return item;
+          const nextCheckedIn = Math.min(item.ticketQuantity, item.checkedInCount + checkedQty);
+          return {
+            ...item,
+            checkedInCount: nextCheckedIn,
+            status: nextCheckedIn >= item.ticketQuantity ? "CHECKED_IN" : item.status,
+          };
+        })
+      );
       fetchPaidOrders(false);
     } catch (err: any) {
       if (err.response?.status === 401) {
@@ -254,6 +324,7 @@ export default function CheckinPage() {
   };
 
   const handleResumeScanner = () => {
+    activeOrderCodeRef.current = null;
     setSuccessMsg("");
     setOrderInfo(null);
     setError("");

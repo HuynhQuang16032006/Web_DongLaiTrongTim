@@ -55,12 +55,15 @@ export default function KitchenDashboard() {
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const knownPendingIdsRef = useRef<Set<string> | null>(null);
+  const fetchingRef = useRef(false);
   const soundEnabledRef = useRef(true);
   soundEnabledRef.current = soundEnabled;
 
   const router = useRouter();
 
-  const fetchOrders = useCallback(async () => {
+  const fetchOrders = useCallback(async (force = false) => {
+    if (!force && fetchingRef.current) return;
+    fetchingRef.current = true;
     try {
       const res = await axios.get(`/api/admin/kitchen?t=${Date.now()}`);
       const nextPending: any[] = res.data.orders || [];
@@ -87,14 +90,29 @@ export default function KitchenDashboard() {
     } catch (e: any) {
       if (e.response?.status === 401) router.push("/admin");
     } finally {
+      fetchingRef.current = false;
       setLoading(false);
     }
   }, [router]);
 
   useEffect(() => {
-    fetchOrders();
-    const interval = setInterval(fetchOrders, 3000);
-    return () => clearInterval(interval);
+    fetchOrders(true);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchOrders(false);
+    }, 4000);
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchOrders(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [fetchOrders]);
 
   const handleLogout = async () => {
@@ -118,11 +136,11 @@ export default function KitchenDashboard() {
           `${res.data.deliveredByName || "Staff"} đã xác nhận giao nước tận bàn!`
         );
       }
-      fetchOrders();
+      fetchOrders(true);
     } catch (e: any) {
       if (e.response?.status === 409) {
         toast.warning(e.response.data?.message || "Đơn này đã được staff khác cập nhật!");
-        fetchOrders();
+        fetchOrders(true);
       } else if (e.response?.status === 401) {
         router.push("/admin");
       } else {
@@ -150,13 +168,13 @@ export default function KitchenDashboard() {
     try {
       const res = await axios.patch("/api/admin/kitchen", { id, action });
       toast.success(res.data.message || "Đã cập nhật đơn nước!");
-      fetchOrders();
+      fetchOrders(true);
     } catch (e: any) {
       if (e.response?.status === 401) {
         router.push("/admin");
       } else {
         toast.error(e.response?.data?.message || "Không thể cập nhật đơn nước!");
-        fetchOrders();
+        fetchOrders(true);
       }
     } finally {
       setSubmittingId(null);

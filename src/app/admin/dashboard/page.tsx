@@ -133,10 +133,13 @@ export default function AdminDashboard() {
   const [resendEmail, setResendEmail] = useState("");
   const [resending, setResending] = useState(false);
   const hasLoadedRef = useRef(false);
+  const fetchingRef = useRef(false);
   const router = useRouter();
 
   const fetchData = useCallback(
     async (manual = false) => {
+      if (!manual && fetchingRef.current) return;
+      fetchingRef.current = true;
       if (manual) setRefreshing(true);
       try {
         const res = await axios.get(`/api/admin/orders?t=${Date.now()}`);
@@ -150,6 +153,7 @@ export default function AdminDashboard() {
           setError("Lỗi tải dữ liệu");
         }
       } finally {
+        fetchingRef.current = false;
         setLoading(false);
         if (manual) setRefreshing(false);
       }
@@ -160,9 +164,21 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetchData();
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchData(false);
-    }, 3000); // Tự động đồng bộ mỗi 3 giây giữa tất cả các máy Admin
-    return () => clearInterval(interval);
+    }, 6000); // Tự động đồng bộ mỗi 6 giây khi tab đang mở
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchData(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [fetchData]);
 
   const handleLogout = async () => {

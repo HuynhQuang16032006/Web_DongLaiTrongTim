@@ -19,15 +19,9 @@ export async function GET(req: Request) {
   const canViewFinancials = isSuperAdmin(admin);
 
   try {
-    // Tự động cập nhật các đơn PENDING quá 10 phút sang EXPIRED để Dashboard luôn chính xác
-    await prisma.order.updateMany({
-      where: {
-        status: "PENDING",
-        createdAt: { lt: new Date(Date.now() - PENDING_EXPIRY_MS) },
-      },
-      data: { status: "EXPIRED" },
-    });
+    const expiryCutoff = Date.now() - PENDING_EXPIRY_MS;
 
+    // Chỉ 1 câu truy vấn duy nhất thay vì 4 truy vấn nối tiếp (giảm mạnh độ trễ Dashboard)
     const orders = await prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -40,42 +34,66 @@ export async function GET(req: Request) {
       },
     });
 
-    const summary = await prisma.order.aggregate({
-      where: { status: { in: ["PAID", "CHECKED_IN"] } },
-      _sum: {
-        ticketQuantity: true,
-        donationAmount: true,
-        totalAmount: true,
-        checkedInCount: true,
-      },
-    });
+    // Chỉ ghi DB cập nhật EXPIRED khi thực sự có đơn PENDING đã quá 10 phút
+    const expiredPendingIds: string[] = [];
+    for (const order of orders) {
+      if (order.status === "PENDING" && order.createdAt.getTime() < expiryCutoff) {
+        expiredPendingIds.push(order.id);
+        order.status = "EXPIRED";
+      }
+    }
 
-    const foodOrders = await prisma.foodOrder.findMany();
+    if (expiredPendingIds.length > 0) {
+      await prisma.order.updateMany({
+        where: {
+          id: { in: expiredPendingIds },
+          status: "PENDING",
+        },
+        data: { status: "EXPIRED" },
+      });
+    }
+
+    // Tính tổng doanh thu, vé & thống kê đồ uống trực tiếp trong RAM (0ms, không cần query DB lại)
+    let ticketsSold = 0;
+    let totalDonations = 0;
+    let totalRevenue = 0;
+    let totalCheckedIn = 0;
+
     const foodStats: Record<
       string,
       { total: number; pending: number; ordered: number; delivered: number }
     > = {};
-    foodOrders.forEach((fo) => {
-      if (fo.status === "CANCELLED") return;
-      try {
-        const items = JSON.parse(fo.items);
-        items.forEach((item: { name: string; quantity: number }) => {
-          const qty = Number(item.quantity) || 0;
-          if (!item.name || qty <= 0) return;
-          if (!foodStats[item.name]) {
-            foodStats[item.name] = { total: 0, pending: 0, ordered: 0, delivered: 0 };
-          }
-          foodStats[item.name].total += qty;
-          if (fo.status === "DELIVERED") {
-            foodStats[item.name].delivered += qty;
-          } else if (fo.status === "ORDERED") {
-            foodStats[item.name].ordered += qty;
-          } else {
-            foodStats[item.name].pending += qty;
-          }
-        });
-      } catch {}
-    });
+
+    for (const order of orders) {
+      if (order.status === "PAID" || order.status === "CHECKED_IN") {
+        ticketsSold += order.ticketQuantity;
+        totalDonations += order.donationAmount;
+        totalRevenue += order.totalAmount;
+        totalCheckedIn += order.checkedInCount;
+      }
+
+      for (const fo of order.foodOrders) {
+        if (fo.status === "CANCELLED") continue;
+        try {
+          const items = JSON.parse(fo.items);
+          items.forEach((item: { name: string; quantity: number }) => {
+            const qty = Number(item.quantity) || 0;
+            if (!item.name || qty <= 0) return;
+            if (!foodStats[item.name]) {
+              foodStats[item.name] = { total: 0, pending: 0, ordered: 0, delivered: 0 };
+            }
+            foodStats[item.name].total += qty;
+            if (fo.status === "DELIVERED") {
+              foodStats[item.name].delivered += qty;
+            } else if (fo.status === "ORDERED") {
+              foodStats[item.name].ordered += qty;
+            } else {
+              foodStats[item.name].pending += qty;
+            }
+          });
+        } catch {}
+      }
+    }
 
     // Lọc bỏ hoàn toàn dữ liệu tiền đối với tài khoản không phải SUPER_ADMIN
     const sanitizedOrders = canViewFinancials
@@ -114,15 +132,15 @@ export async function GET(req: Request) {
 
     const sanitizedSummary = canViewFinancials
       ? {
-          ticketsSold: summary._sum.ticketQuantity || 0,
-          totalDonations: summary._sum.donationAmount || 0,
-          totalRevenue: summary._sum.totalAmount || 0,
-          totalCheckedIn: summary._sum.checkedInCount || 0,
+          ticketsSold,
+          totalDonations,
+          totalRevenue,
+          totalCheckedIn,
           foodStats,
         }
       : {
-          ticketsSold: summary._sum.ticketQuantity || 0,
-          totalCheckedIn: summary._sum.checkedInCount || 0,
+          ticketsSold,
+          totalCheckedIn,
           foodStats,
         };
 
