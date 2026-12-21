@@ -405,9 +405,6 @@ export default function CheckinPage() {
                 <QrCode size={18} className="text-warm-orange" />
                 Quét mã QR vé
               </h2>
-              <span className="text-[11px] text-warm-brown bg-warm-cream px-2.5 py-0.5 rounded-full border border-warm-sand">
-                Mở thẳng khi quét
-              </span>
             </div>
 
             <VietnameseQrScanner

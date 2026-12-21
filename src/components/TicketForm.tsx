@@ -306,7 +306,7 @@ export default function TicketForm() {
             <p className="font-semibold text-white">
               {siteSettings.fundSummary.contributorCount} lượt chung tay
             </p>
-            <p className="text-[11px] opacity-85">Cập nhật tự động (44k/vé + quyên góp)</p>
+            <p className="text-[11px] opacity-85">44.000đ/vé &amp; quyên góp tùy tâm</p>
           </div>
         </div>
       </div>

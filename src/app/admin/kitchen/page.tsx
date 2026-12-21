@@ -205,8 +205,8 @@ export default function KitchenDashboard() {
               <h1 className="text-3xl font-playfair font-bold text-warm-dark">Quầy Bar / Bếp</h1>
               <p className="text-warm-brown text-sm">
                 {currentAdmin
-                  ? `Đang thao tác: ${currentAdmin.displayName} • Quy trình 3 bước • Tự động đồng bộ mỗi 3 giây`
-                  : "Quản lý gọi món tại bàn theo quy trình 3 bước"}
+                  ? `Đang thao tác: ${currentAdmin.displayName}`
+                  : "Quản lý gọi món tại bàn"}
               </p>
             </div>
           </div>
@@ -503,7 +503,7 @@ export default function KitchenDashboard() {
                 <Truck size={48} className="text-warm-sand mb-4" />
                 <p className="text-xl font-medium">Chưa có đơn nào đang chờ giao</p>
                 <p className="text-sm">
-                  Sau khi báo món với nhà hàng và bấm &quot;Đã order nhà hàng&quot;, đơn sẽ chuyển qua đây chờ bưng ra bàn.
+                  Sau khi báo món với nhà hàng và bấm &quot;Đã order nhà hàng&quot;, đơn sẽ chuyển qua đây chờ phục vụ.
                 </p>
               </div>
             )}

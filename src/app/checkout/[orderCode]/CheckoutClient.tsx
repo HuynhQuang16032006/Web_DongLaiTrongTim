@@ -451,7 +451,7 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
         </button>
 
         <p className="text-center text-xs sm:text-sm text-warm-brown max-w-xs">
-          Giữ nguyên màn hình này sau khi chuyển khoản. Hệ thống đang tự động kiểm tra giao dịch liên tục.
+          Vui lòng giữ nguyên màn hình sau khi chuyển khoản để nhận vé ngay.
         </p>
       </div>
     </>

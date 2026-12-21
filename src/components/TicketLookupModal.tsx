@@ -152,7 +152,7 @@ export default function TicketLookupModal({
               Tra cứu Vé QR &amp; Thiệp Tri Ân
             </h3>
             <p className="text-xs text-warm-brown mt-0.5">
-              Tải lại ảnh vé hoặc gửi lại email hoàn toàn tự động và bảo mật
+              Tải lại ảnh vé hoặc nhận lại qua email
             </p>
           </div>
           <button

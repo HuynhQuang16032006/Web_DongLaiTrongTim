@@ -89,9 +89,6 @@ function DrinkOrderTracker({ orders }: { orders: CustomerDrinkOrder[] }) {
           <Clock size={16} className="text-warm-orange" />
           Tiến độ đơn nước của bạn
         </h3>
-        <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-medium">
-          Tự cập nhật mỗi 5 giây
-        </span>
       </div>
 
       <div className="space-y-4">
@@ -126,7 +123,7 @@ function DrinkOrderTracker({ orders }: { orders: CustomerDrinkOrder[] }) {
                     </>
                   ) : step === 2 ? (
                     <>
-                      <Truck size={12} /> Staff đã order nhà hàng
+                      <Truck size={12} /> Đang pha chế
                     </>
                   ) : (
                     <>
@@ -159,7 +156,7 @@ function DrinkOrderTracker({ orders }: { orders: CustomerDrinkOrder[] }) {
                     }`}
                   >
                     <ClipboardCheck size={10} className="shrink-0" />
-                    2. Đã order bếp
+                    2. Đã báo bếp
                   </p>
                   <p className="text-[10px] text-warm-brown">
                     {fo.orderedAt ? formatTime(fo.orderedAt) : step >= 2 ? "Đã báo" : "Đang chờ"}
@@ -181,7 +178,7 @@ function DrinkOrderTracker({ orders }: { orders: CustomerDrinkOrder[] }) {
                     3. Đã giao
                   </p>
                   <p className="text-[10px] text-warm-brown">
-                    {fo.deliveredAt ? formatTime(fo.deliveredAt) : "Chờ bưng ra"}
+                    {fo.deliveredAt ? formatTime(fo.deliveredAt) : "Chờ phục vụ"}
                   </p>
                 </div>
               </div>
@@ -211,7 +208,6 @@ export default function MenuPage() {
   const [ticketInfo, setTicketInfo] = useState<TicketDrinkInfo | null>(null);
 
   const [tableNumber, setTableNumber] = useState("");
-  const [tableFromQr, setTableFromQr] = useState(false);
   const [cart, setCart] = useState<{ id: number; quantity: number; note: string }[]>([]);
 
   const [loadingCode, setLoadingCode] = useState(false);
@@ -231,7 +227,6 @@ export default function MenuPage() {
       if (tableParam && tableParam.trim().length > 0) {
         const cleaned = tableParam.trim().replace(/^bàn\s+/i, "").toUpperCase();
         setTableNumber(cleaned);
-        setTableFromQr(true);
       }
     }
   }, []);
@@ -358,8 +353,8 @@ export default function MenuPage() {
               Gọi nước thành công!
             </h2>
             <p className="text-warm-brown text-sm sm:text-base">
-              Yêu cầu của bạn ở <strong>Bàn {success.tableNumber}</strong> đã được gửi đến đội ngũ Staff.
-              Bạn có thể theo dõi tiến độ pha chế &amp; giao nước trực tiếp bên dưới!
+              Yêu cầu của bạn ở <strong>Bàn {success.tableNumber}</strong> đã được gửi đến nhân viên phục vụ.
+              Bạn có thể theo dõi tiến độ đơn nước ngay bên dưới.
             </p>
           </div>
 
@@ -506,11 +501,6 @@ export default function MenuPage() {
                 <label className="block text-sm font-medium text-warm-dark">
                   Bạn đang ngồi ở bàn nào?
                 </label>
-                {tableFromQr && tableNumber && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                    <CheckCircle2 size={12} /> Đã tự điền từ QR: Bàn {tableNumber}
-                  </span>
-                )}
               </div>
               <input
                 type="text"
@@ -518,7 +508,6 @@ export default function MenuPage() {
                 value={tableNumber}
                 onChange={(e) => {
                   setTableNumber(e.target.value);
-                  setTableFromQr(false);
                 }}
                 className="w-full px-4 py-3 rounded-xl border border-warm-sand focus:border-warm-orange outline-none font-semibold text-warm-dark"
               />

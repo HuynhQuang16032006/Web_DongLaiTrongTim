@@ -138,11 +138,8 @@ export default function PaymentControlPanel() {
           </div>
           <div>
             <h2 className="font-bold text-warm-dark text-base">
-              Điều khiển cổng thanh toán (Chỉ Super Admin)
+              Điều khiển cổng thanh toán
             </h2>
-            <p className="text-xs text-warm-brown">
-              Tắt/bật trực tiếp trên website ngay lập tức, tự động chặn tạo mã QR chuyển khoản khi tắt
-            </p>
           </div>
         </div>
 

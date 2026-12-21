@@ -96,7 +96,7 @@ export default function FoodStatsPage() {
                 <BarChart2 className="text-purple-600" /> Thống kê đồ uống
               </h1>
               <p className="text-warm-brown text-sm">
-                Theo dõi 3 giai đoạn: Chờ order nhà hàng → Đã order / Chờ giao → Đã giao • Đồng bộ mỗi 3 giây
+                Tổng hợp tình trạng đồ uống theo bàn
               </p>
             </div>
           </div>

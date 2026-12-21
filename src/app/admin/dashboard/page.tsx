@@ -729,12 +729,8 @@ export default function AdminDashboard() {
                 {data.currentAdmin.displayName} ({isSuperAdmin ? "Super Admin" : "Thành viên BTC"})
               </span>
             </div>
-            <p className="text-warm-brown text-sm mt-1 flex items-center gap-2">
-              <span>Quản lý đặt vé Đọng Lại Trong Tim</span>
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Đồng bộ tự động
-              </span>
+            <p className="text-warm-brown text-sm mt-1">
+              Quản lý đặt vé Đọng Lại Trong Tim
             </p>
           </div>
 
