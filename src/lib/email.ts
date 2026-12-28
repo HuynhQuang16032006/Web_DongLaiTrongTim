@@ -1,7 +1,20 @@
 import nodemailer from "nodemailer";
 import QRCode from "qrcode";
-import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
+import { createCanvas, loadImage, GlobalFonts, type Image } from "@napi-rs/canvas";
 import path from "path";
+
+let cachedTicketTemplatePromise: Promise<Image> | null = null;
+
+function getTicketTemplateImage(): Promise<Image> {
+  if (!cachedTicketTemplatePromise) {
+    const templatePath = path.join(process.cwd(), "public", "ticket-template.png");
+    cachedTicketTemplatePromise = loadImage(templatePath).catch((err) => {
+      cachedTicketTemplatePromise = null;
+      throw err;
+    });
+  }
+  return cachedTicketTemplatePromise;
+}
 
 const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -43,9 +56,8 @@ export async function generateTicketImageBuffer(
   });
   const qrImage = await loadImage(qrBuffer);
 
-  // Load ticket template
-  const templatePath = path.join(process.cwd(), "public", "ticket-template.png");
-  const templateImage = await loadImage(templatePath);
+  // Load cached ticket template (1.58MB PNG read once per warm serverless instance)
+  const templateImage = await getTicketTemplateImage();
 
   const canvas = createCanvas(templateImage.width, templateImage.height);
   const ctx = canvas.getContext("2d");

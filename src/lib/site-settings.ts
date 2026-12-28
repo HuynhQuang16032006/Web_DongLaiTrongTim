@@ -9,6 +9,7 @@ export interface PublicSiteSettings {
   ticketSalesEnabled: boolean;
   donationEnabled: boolean;
   showFundProgress: boolean;
+  showLowTicketBadge: boolean;
   pausedNotice: string;
   waitlistUrl: string;
 }
@@ -28,6 +29,7 @@ export async function getSiteSettings(): Promise<AdminSiteSettings> {
       ticketSalesEnabled: existing.ticketSalesEnabled,
       donationEnabled: existing.donationEnabled,
       showFundProgress: existing.showFundProgress,
+      showLowTicketBadge: existing.showLowTicketBadge,
       pausedNotice: existing.pausedNotice,
       waitlistUrl: existing.waitlistUrl,
       updatedByName: existing.updatedByName,
@@ -43,6 +45,7 @@ export async function getSiteSettings(): Promise<AdminSiteSettings> {
       ticketSalesEnabled: false,
       donationEnabled: false,
       showFundProgress: false,
+      showLowTicketBadge: false,
       pausedNotice: DEFAULT_PAUSED_NOTICE,
       waitlistUrl: DEFAULT_WAITLIST_URL,
     },
@@ -52,6 +55,7 @@ export async function getSiteSettings(): Promise<AdminSiteSettings> {
     ticketSalesEnabled: created.ticketSalesEnabled,
     donationEnabled: created.donationEnabled,
     showFundProgress: created.showFundProgress,
+    showLowTicketBadge: created.showLowTicketBadge,
     pausedNotice: created.pausedNotice,
     waitlistUrl: created.waitlistUrl,
     updatedByName: created.updatedByName,

@@ -8,6 +8,7 @@ import {
   Ticket,
   Gift,
   HeartHandshake,
+  Flame,
   Loader2,
   Settings2,
   Save,
@@ -20,6 +21,7 @@ interface AdminSiteSettings {
   ticketSalesEnabled: boolean;
   donationEnabled: boolean;
   showFundProgress: boolean;
+  showLowTicketBadge: boolean;
   pausedNotice: string;
   waitlistUrl: string;
   updatedByName: string | null;
@@ -53,7 +55,7 @@ export default function PaymentControlPanel() {
   }, [fetchSettings]);
 
   const handleToggle = async (
-    field: "ticketSalesEnabled" | "donationEnabled" | "showFundProgress"
+    field: "ticketSalesEnabled" | "donationEnabled" | "showFundProgress" | "showLowTicketBadge"
   ) => {
     if (!settings) return;
     const nextValue = !settings[field];
@@ -62,7 +64,9 @@ export default function PaymentControlPanel() {
         ? "Cổng Đặt vé (DLTT)"
         : field === "donationEnabled"
         ? "Cổng Chỉ quyên góp (QG)"
-        : "Hiển thị Tổng quỹ thiện nguyện công khai";
+        : field === "showFundProgress"
+        ? "Hiển thị Tổng quỹ thiện nguyện công khai"
+        : "Nhãn cảnh báo sắp hết vé (khi còn ≤ 30 vé)";
     const actionText = nextValue ? "BẬT" : "TẮT";
 
     if (
@@ -179,8 +183,8 @@ export default function PaymentControlPanel() {
         </div>
       </div>
 
-      {/* 3 công tắc độc lập */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* 4 công tắc độc lập */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Công tắc 1: Đặt vé */}
         <div
           className={`flex items-center justify-between gap-4 p-4 rounded-xl border transition-colors ${
@@ -331,6 +335,57 @@ export default function PaymentControlPanel() {
               />
             )}
             {settings.showFundProgress ? "ĐANG HIỆN" : "ĐANG ẨN"}
+          </button>
+        </div>
+
+        {/* Công tắc 4: Nhãn cảnh báo sắp hết vé (khi còn ≤ 30 vé) */}
+        <div
+          className={`flex items-center justify-between gap-4 p-4 rounded-xl border transition-colors ${
+            settings.showLowTicketBadge
+              ? "bg-orange-50/70 border-orange-200"
+              : "bg-warm-cream/60 border-warm-sand"
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`p-2.5 rounded-xl shrink-0 ${
+                settings.showLowTicketBadge
+                  ? "bg-orange-100 text-orange-700"
+                  : "bg-warm-sand/60 text-warm-brown"
+              }`}
+            >
+              <Flame size={20} />
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-warm-dark text-sm">4. Cảnh báo sắp hết vé (≤ 30 vé)</p>
+              <p className="text-xs text-warm-brown">
+                {settings.showLowTicketBadge
+                  ? "Tự hiện nhãn “Chỉ còn XX suất cuối” khi còn từ 1–30 vé"
+                  : "Đang ẩn số lượng vé còn lại khỏi form đặt vé"}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={savingField !== null}
+            onClick={() => handleToggle("showLowTicketBadge")}
+            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-60 ${
+              settings.showLowTicketBadge
+                ? "bg-orange-600 hover:bg-orange-700 text-white shadow-sm"
+                : "bg-gray-200 hover:bg-gray-300 text-gray-700"
+            }`}
+          >
+            {savingField === "showLowTicketBadge" ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  settings.showLowTicketBadge ? "bg-white" : "bg-gray-500"
+                }`}
+              />
+            )}
+            {settings.showLowTicketBadge ? "ĐANG BẬT" : "ĐANG TẮT"}
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -63,6 +63,26 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
   const qrUrl = `https://img.vietqr.io/image/MB-${accNo}-compact2.png?amount=${amount}&addInfo=${order.orderCode}&accountName=${encodeURIComponent(accName)}`;
   const qrDownloadApiUrl = `/api/orders/${order.orderCode}/qr`;
 
+  const isCheckingStatusRef = useRef(false);
+
+  const checkOrderStatus = useCallback(async () => {
+    if (isCheckingStatusRef.current) return;
+    isCheckingStatusRef.current = true;
+    try {
+      const res = await axios.get(`/api/orders/${order.orderCode}/status?t=${Date.now()}`);
+      if (res.data.status === "PAID" || res.data.status === "CHECKED_IN") {
+        setStatus("PAID");
+      } else if (res.data.status === "EXPIRED") {
+        setStatus("EXPIRED");
+      }
+    } catch (e) {
+      console.error("Polling error", e);
+    } finally {
+      isCheckingStatusRef.current = false;
+    }
+  }, [order.orderCode]);
+
+  // Đếm ngược 10 phút khi đơn đang PENDING
   useEffect(() => {
     if (status !== "PENDING") return;
 
@@ -74,31 +94,55 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
 
       if (difference <= 0) {
         setTimeLeft(0);
-        setStatus("EXPIRED");
+        // Kiểm tra ngay với server trước khi chốt EXPIRED (phòng khách vừa chuyển lúc 9:58)
+        checkOrderStatus();
         clearInterval(countdownInterval);
       } else {
         setTimeLeft(Math.floor(difference / 1000));
       }
     }, 1000);
 
-    const pollingInterval = setInterval(async () => {
-      try {
-        const res = await axios.get(`/api/orders/${order.orderCode}/status?t=${Date.now()}`);
-        if (res.data.status === "PAID" || res.data.status === "CHECKED_IN") {
-          setStatus("PAID");
-        } else if (res.data.status === "EXPIRED") {
-          setStatus("EXPIRED");
-        }
-      } catch (e) {
-        console.error("Polling error", e);
-      }
-    }, 4000);
-
     return () => {
       clearInterval(countdownInterval);
-      clearInterval(pollingInterval);
     };
-  }, [order.createdAt, order.orderCode, status]);
+  }, [order.createdAt, status, checkOrderStatus]);
+
+  // Kiểm tra trạng thái thanh toán:
+  // - Khi PENDING: poll mỗi 4 giây (tạm dừng khi ẩn tab) + check TỨC THÌ ngay khi khách từ App Ngân hàng quay lại tab
+  // - Khi EXPIRED trong 5 phút đầu sau khi hết giờ: tiếp tục check âm thầm mỗi 5 giây (và khi quay lại tab)
+  //   để nếu tiền SePay về trễ vài giây sau phút thứ 10, màn hình vẫn tự chuyển sang "Thanh toán thành công!"
+  useEffect(() => {
+    if (status === "PAID") return;
+
+    const graceUntil = new Date(order.createdAt).getTime() + 15 * 60 * 1000;
+    if (status === "EXPIRED" && Date.now() > graceUntil) return;
+
+    const intervalMs = status === "PENDING" ? 4000 : 5000;
+
+    const pollingInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (status === "EXPIRED" && Date.now() > graceUntil) {
+        clearInterval(pollingInterval);
+        return;
+      }
+      checkOrderStatus();
+    }, intervalMs);
+
+    const handleReturnToTab = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (status === "EXPIRED" && Date.now() > graceUntil) return;
+      checkOrderStatus();
+    };
+
+    document.addEventListener("visibilitychange", handleReturnToTab);
+    window.addEventListener("focus", handleReturnToTab);
+
+    return () => {
+      clearInterval(pollingInterval);
+      document.removeEventListener("visibilitychange", handleReturnToTab);
+      window.removeEventListener("focus", handleReturnToTab);
+    };
+  }, [order.createdAt, status, checkOrderStatus]);
 
   /**
    * Lưu ảnh thông minh cho cả iPhone, Android và Máy tính:

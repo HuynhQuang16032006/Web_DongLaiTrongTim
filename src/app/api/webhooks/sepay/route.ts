@@ -1,15 +1,25 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/email";
 
-// Khóa bảo mật do bạn tự đặt trên cấu hình Webhook của SePay để xác thực
-const SEPAY_WEBHOOK_TOKEN = process.env.SEPAY_WEBHOOK_TOKEN || "dongband-sepay-token";
+// Khóa bảo mật cấu hình trên Webhook của SePay để xác thực
+const SEPAY_WEBHOOK_TOKEN = (process.env.SEPAY_WEBHOOK_TOKEN || "dongband-sepay-token").trim();
+
+function isValidSepayAuthHeader(authHeader: string | null): boolean {
+  if (!authHeader || !SEPAY_WEBHOOK_TOKEN) return false;
+  const provided = authHeader.trim().replace(/^(?:Apikey|Bearer)\s+/i, "").trim();
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(SEPAY_WEBHOOK_TOKEN, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 export async function POST(req: Request) {
   try {
-    // 1. Xác thực Webhook bằng Token
+    // 1. Xác thực Webhook bằng so khớp Token chính xác (chống timing attack & khớp chuỗi con)
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.includes(SEPAY_WEBHOOK_TOKEN)) {
+    if (!isValidSepayAuthHeader(authHeader)) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
@@ -55,14 +65,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Số tiền chuyển khoản không đủ" }, { status: 200 });
     }
 
-    // 6. Cập nhật có điều kiện trạng thái PENDING/EXPIRED -> PAID để tránh race condition
-    //    khi SePay retry song song và tuyệt đối không ghi đè ngược đơn đã CHECKED_IN
+    // 6. Cập nhật có điều kiện trạng thái PENDING/EXPIRED -> PAID + ghi nhận thời điểm confirmedAt
+    //    để tránh race condition khi SePay retry song song và giữ đúng thứ tự Bảng Lời Chúc
     const updateResult = await prisma.order.updateMany({
       where: {
         orderCode,
         status: { in: ["PENDING", "EXPIRED"] },
       },
-      data: { status: "PAID" },
+      data: {
+        status: "PAID",
+        confirmedAt: new Date(),
+      },
     });
 
     if (updateResult.count === 0) {

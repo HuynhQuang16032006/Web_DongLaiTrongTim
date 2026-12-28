@@ -19,7 +19,7 @@ export async function GET() {
         isWishHidden: false,
         wishMessage: { not: null },
       },
-      orderBy: [{ confirmedAt: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ confirmedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       take: 150,
       select: {
         id: true,
@@ -52,7 +52,7 @@ export async function GET() {
       {
         status: 200,
         headers: {
-          "Cache-Control": "no-store",
+          "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30",
         },
       }
     );

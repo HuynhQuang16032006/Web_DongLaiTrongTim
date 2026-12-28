@@ -56,6 +56,11 @@ export async function PATCH(req: Request) {
         ? body.showFundProgress
         : current.showFundProgress;
 
+    const nextShowLowTicketBadge =
+      typeof body.showLowTicketBadge === "boolean"
+        ? body.showLowTicketBadge
+        : current.showLowTicketBadge;
+
     let nextPausedNotice = current.pausedNotice;
     if (typeof body.pausedNotice === "string") {
       const cleaned = body.pausedNotice.replace(/\s+/g, " ").trim().slice(0, 400);
@@ -83,6 +88,7 @@ export async function PATCH(req: Request) {
         ticketSalesEnabled: nextTicketSalesEnabled,
         donationEnabled: nextDonationEnabled,
         showFundProgress: nextShowFundProgress,
+        showLowTicketBadge: nextShowLowTicketBadge,
         pausedNotice: nextPausedNotice,
         waitlistUrl: nextWaitlistUrl,
         updatedByName: admin.displayName,
@@ -92,6 +98,7 @@ export async function PATCH(req: Request) {
         ticketSalesEnabled: nextTicketSalesEnabled,
         donationEnabled: nextDonationEnabled,
         showFundProgress: nextShowFundProgress,
+        showLowTicketBadge: nextShowLowTicketBadge,
         pausedNotice: nextPausedNotice || DEFAULT_PAUSED_NOTICE,
         waitlistUrl: nextWaitlistUrl || DEFAULT_WAITLIST_URL,
         updatedByName: admin.displayName,
@@ -105,6 +112,7 @@ export async function PATCH(req: Request) {
           ticketSalesEnabled: updated.ticketSalesEnabled,
           donationEnabled: updated.donationEnabled,
           showFundProgress: updated.showFundProgress,
+          showLowTicketBadge: updated.showLowTicketBadge,
           pausedNotice: updated.pausedNotice,
           waitlistUrl: updated.waitlistUrl,
           updatedByName: updated.updatedByName,

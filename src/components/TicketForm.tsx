@@ -12,6 +12,8 @@ import {
   ExternalLink,
   Search,
   HeartHandshake,
+  Flame,
+  AlertTriangle,
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -33,6 +35,47 @@ const DONATION_ONLY_PRESETS = [
   { label: "100k", sub: "Góp Xuân", amount: 100000 },
   { label: "200k", sub: "Tấm lòng vàng", amount: 200000 },
 ];
+
+const EMAIL_DOMAIN_TYPOS: Record<string, string> = {
+  "gmail": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gnail.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gimail.com": "gmail.com",
+  "gmaill.com": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "gmail.cmo": "gmail.com",
+  "gmail.vom": "gmail.com",
+  "gmail.om": "gmail.com",
+  "gmail.vn": "gmail.com",
+  "yaho.com": "yahoo.com",
+  "yhoo.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
+  "iclod.com": "icloud.com",
+  "icoud.com": "icloud.com",
+  "icloud.con": "icloud.com",
+  "hotmal.com": "hotmail.com",
+  "hotmai.com": "hotmail.com",
+  "hotmail.con": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "outlook.con": "outlook.com",
+};
+
+function getEmailTypoSuggestion(rawEmail: string): string | null {
+  const trimmed = rawEmail.trim();
+  const atIndex = trimmed.indexOf("@");
+  if (atIndex <= 0) return null;
+  const localPart = trimmed.slice(0, atIndex);
+  const domainPart = trimmed.slice(atIndex + 1).toLowerCase();
+  if (!domainPart) return null;
+  const correctedDomain = EMAIL_DOMAIN_TYPOS[domainPart];
+  if (!correctedDomain) return null;
+  return `${localPart}@${correctedDomain}`;
+}
 
 type FormMode = "ticket" | "donation";
 
@@ -60,9 +103,11 @@ export default function TicketForm() {
     ticketSalesEnabled: boolean;
     donationEnabled: boolean;
     showFundProgress: boolean;
+    showLowTicketBadge: boolean;
     pausedNotice: string;
     waitlistUrl: string;
     isSoldOut: boolean;
+    remainingTickets: number | null;
     fundSummary: { totalCharityFund: number; contributorCount: number } | null;
   } | null>(null);
 
@@ -77,6 +122,7 @@ export default function TicketForm() {
           ticketSalesEnabled: Boolean(data?.ticketSalesEnabled),
           donationEnabled: Boolean(data?.donationEnabled),
           showFundProgress: Boolean(data?.showFundProgress),
+          showLowTicketBadge: Boolean(data?.showLowTicketBadge),
           pausedNotice:
             typeof data?.pausedNotice === "string" && data.pausedNotice.trim()
               ? data.pausedNotice
@@ -86,6 +132,10 @@ export default function TicketForm() {
               ? data.waitlistUrl
               : "https://forms.gle/nCMkQuNuYwyXXj388",
           isSoldOut: Boolean(data?.isSoldOut),
+          remainingTickets:
+            typeof data?.remainingTickets === "number" && data.remainingTickets > 0
+              ? data.remainingTickets
+              : null,
           fundSummary: data?.fundSummary || null,
         };
         setSiteSettings(resolved);
@@ -102,10 +152,12 @@ export default function TicketForm() {
           ticketSalesEnabled: false,
           donationEnabled: false,
           showFundProgress: false,
+          showLowTicketBadge: false,
           pausedNotice:
             "Cổng đặt vé trực tuyến đang tạm đóng để hoàn tất khâu chuẩn bị. Quý khán giả vui lòng đăng ký giữ chỗ ưu tiên (0đ) để nhận thông báo mở bán sớm nhất!",
           waitlistUrl: "https://forms.gle/nCMkQuNuYwyXXj388",
           isSoldOut: false,
+          remainingTickets: null,
           fundSummary: null,
         });
       });
@@ -205,6 +257,8 @@ export default function TicketForm() {
     ? Number(formData.donationOnlyAmount || 0)
     : formData.quantity * ticketPrice + Number(formData.donation || 0);
 
+  const emailSuggestion = getEmailTypoSuggestion(formData.email);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -212,6 +266,14 @@ export default function TicketForm() {
     const cleanPhone = formData.phone.trim();
     const cleanEmail = formData.email.trim();
     const phoneDigits = cleanPhone.replace(/\D/g, "");
+
+    const typoFix = getEmailTypoSuggestion(cleanEmail);
+    if (typoFix) {
+      toast.error(
+        `Email có vẻ bị gõ nhầm đuôi (ý bạn là ${typoFix}?). Hãy bấm nút sửa ngay dưới ô Email để chắc chắn nhận được vé nhé!`
+      );
+      return;
+    }
 
     if (!isDonationOnly && phoneDigits.length < 10) {
       const msg = "Số điện thoại phải có tối thiểu 10 chữ số.";
@@ -472,6 +534,12 @@ export default function TicketForm() {
             ? "Không thể tham dự trực tiếp? Bạn vẫn có thể gửi trọn tấm lòng về Làng Trẻ em SOS Gò Vấp"
             : "Cùng chung tay tạo nên những điều ý nghĩa"}
         </p>
+        {!isDonationOnly && siteSettings.remainingTickets !== null && (
+          <div className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-xs font-bold shadow-xs">
+            <Flame size={14} className="text-orange-600 shrink-0 animate-pulse" />
+            <span>Chỉ còn {siteSettings.remainingTickets} suất cuối cùng!</span>
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="space-y-6">
@@ -545,11 +613,32 @@ export default function TicketForm() {
               <input
                 required
                 type="email"
-                className="w-full px-4 py-3 rounded-xl border border-warm-sand bg-warm-cream/50 focus:outline-none focus:ring-2 focus:ring-warm-orange/50 transition-all"
+                className={`w-full px-4 py-3 rounded-xl border bg-warm-cream/50 focus:outline-none focus:ring-2 transition-all ${
+                  emailSuggestion
+                    ? "border-amber-400 focus:ring-amber-300"
+                    : "border-warm-sand focus:ring-warm-orange/50"
+                }`}
                 placeholder="email@example.com"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               />
+              {emailSuggestion && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <AlertTriangle size={13} className="text-amber-600 shrink-0" />
+                    <span className="truncate">
+                      Ý bạn là <strong>{emailSuggestion}</strong>?
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, email: emailSuggestion })}
+                    className="shrink-0 px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors cursor-pointer"
+                  >
+                    Sửa ngay
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
