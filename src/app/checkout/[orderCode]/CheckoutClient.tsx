@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Clock,
@@ -52,16 +51,48 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
     return Math.max(0, diff);
   });
   const [ticketImgLoaded, setTicketImgLoaded] = useState(false);
+  const [qrImgLoaded, setQrImgLoaded] = useState(false);
   const [savingTicket, setSavingTicket] = useState(false);
   const [savingQr, setSavingQr] = useState(false);
 
   const bankName = "MB Bank";
   const accNo = "6070607062006";
   const accName = "HUYNH NHAT QUANG";
-  const amount = order.totalAmount;
   const isDonationOnly = order.ticketQuantity === 0;
-  const qrUrl = `https://img.vietqr.io/image/MB-${accNo}-compact2.png?amount=${amount}&addInfo=${order.orderCode}&accountName=${encodeURIComponent(accName)}`;
+  // Dùng trực tiếp ảnh PNG thật sinh từ server (chuẩn EMVCo VietQR Napas 247)
+  // giúp iPhone nhấn giữ "Lưu vào Ảnh" và nút "Lưu ảnh mã QR" hoạt động 100%
   const qrDownloadApiUrl = `/api/orders/${order.orderCode}/qr`;
+  const ticketUrl = `/api/orders/${order.orderCode}/ticket`;
+
+  // Tải sẵn file PNG vào bộ nhớ để khi bấm nút trên iPhone có thể gọi navigator.share()
+  // NGAY LẬP TỨC (0ms) trong cùng user-gesture, không bị iOS Safari chặn NotAllowedError
+  const preloadedFilesRef = useRef<Record<string, File>>({});
+
+  useEffect(() => {
+    const targetUrl = status === "PAID" ? ticketUrl : status === "PENDING" ? qrDownloadApiUrl : null;
+    if (!targetUrl) return;
+    if (preloadedFilesRef.current[targetUrl]) return;
+
+    const filename =
+      status === "PAID"
+        ? isDonationOnly
+          ? `thiep-tri-an-dong-lai-trong-tim-${order.orderCode}.png`
+          : `ve-dong-lai-trong-tim-${order.orderCode}.png`
+        : `qr-chuyen-khoan-${order.orderCode}.png`;
+
+    let active = true;
+    fetch(targetUrl)
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        preloadedFilesRef.current[targetUrl] = new File([blob], filename, { type: "image/png" });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [status, ticketUrl, qrDownloadApiUrl, isDonationOnly, order.orderCode]);
 
   const isCheckingStatusRef = useRef(false);
 
@@ -146,7 +177,9 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
 
   /**
    * Lưu ảnh thông minh cho cả iPhone, Android và Máy tính:
-   * - Trên iPhone/iPad: mở bảng Chia sẻ gốc của iOS để bấm 1 chạm "Lưu hình ảnh" vào thẳng Album Ảnh.
+   * - Trên iPhone/iPad: dùng file PNG đã tải sẵn trong RAM để mở Share Sheet NGAY LẬP TỨC (0ms)
+   *   bấm 1 chạm "Lưu hình ảnh" vào thẳng Album Ảnh mà không bị iOS hủy user-gesture.
+   * - Nếu trình duyệt trong app (Zalo/Messenger) chặn Share Sheet: hướng dẫn nhấn giữ trực tiếp lên ảnh PNG (luôn hoạt động).
    * - Trên Android / PC: tải file PNG trực tiếp về máy kèm thông báo xác nhận.
    */
   const saveImageToDevice = async ({
@@ -162,18 +195,51 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
     successToast: string;
     setBusy: (v: boolean) => void;
   }) => {
+    const isApple = isAppleTouchDevice();
+    const cachedFile = preloadedFilesRef.current[fetchUrl];
+
+    // Ưu tiên gọi navigator.share ĐỒNG BỘ ngay lập tức bằng file PNG đã tải sẵn (quan trọng nhất cho iPhone/iPad!)
+    if (
+      isApple &&
+      cachedFile &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [cachedFile] })
+    ) {
+      setBusy(true);
+      try {
+        await navigator.share({
+          files: [cachedFile],
+          title: shareTitle,
+        });
+        toast.success(successToast);
+        return;
+      } catch (shareErr: unknown) {
+        if (shareErr instanceof Error && shareErr.name === "AbortError") {
+          return;
+        }
+        // Nếu bị trình duyệt trong app (Zalo/FB) chặn Share Sheet, rơi xuống fallback bên dưới
+      } finally {
+        setBusy(false);
+      }
+    }
+
     setBusy(true);
     try {
-      const response = await fetch(fetchUrl);
-      if (!response.ok) {
-        throw new Error("Không thể tải ảnh lúc này");
+      let file = cachedFile;
+      if (!file) {
+        const response = await fetch(fetchUrl);
+        if (!response.ok) {
+          throw new Error("Không thể tải ảnh lúc này");
+        }
+        const blob = await response.blob();
+        file = new File([blob], filename, { type: "image/png" });
+        preloadedFilesRef.current[fetchUrl] = file;
       }
-      const blob = await response.blob();
-      const file = new File([blob], filename, { type: "image/png" });
 
-      // Trên iPhone / iPad: ưu tiên mở Share Sheet để lưu thẳng vào Album Ảnh (Photos)
       if (
-        isAppleTouchDevice() &&
+        isApple &&
         typeof navigator !== "undefined" &&
         typeof navigator.share === "function" &&
         typeof navigator.canShare === "function" &&
@@ -190,12 +256,18 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           if (shareErr instanceof Error && shareErr.name === "AbortError") {
             return;
           }
-          // Nếu Share Sheet gặp lỗi khác thì chuyển xuống tải file trực tiếp
         }
       }
 
+      if (isApple) {
+        // Trên trình duyệt in-app iOS (Zalo/Messenger) không hỗ trợ Share Sheet lẫn blob download:
+        // Nhấn giữ trực tiếp lên ảnh PNG phía trên sẽ hiện ngay "Lưu vào Ảnh"
+        toast.info("Trên iPhone, bạn hãy nhấn giữ trực tiếp lên ảnh phía trên rồi chọn \"Lưu vào Ảnh\" nhé!");
+        return;
+      }
+
       // Android & Máy tính (Windows/Mac): tải file PNG trực tiếp
-      const objectUrl = URL.createObjectURL(blob);
+      const objectUrl = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = objectUrl;
       link.download = filename;
@@ -216,7 +288,6 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
   const seconds = timeLeft % 60;
 
   if (status === "PAID") {
-    const ticketUrl = `/api/orders/${order.orderCode}/ticket`;
 
     return (
       <div className="flex-1 p-6 md:p-10 bg-white flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-300">
@@ -465,14 +536,20 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
           Quét mã QR qua ứng dụng ngân hàng
         </h3>
 
-        <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-warm-sand mb-5 w-full max-w-[300px]">
-          <Image
-            src={qrUrl}
-            alt="QR Code thanh toán"
-            width={300}
-            height={300}
-            className="rounded-xl w-full h-auto"
-            unoptimized
+        <div className="bg-white p-2.5 rounded-2xl shadow-sm border border-warm-sand mb-5 w-full max-w-[300px] relative">
+          {!qrImgLoaded && (
+            <div className="aspect-[800/1020] w-full flex flex-col items-center justify-center gap-2 text-warm-brown">
+              <Loader2 size={24} className="animate-spin text-warm-orange" />
+              <span className="text-xs">Đang tạo mã QR chuyển khoản...</span>
+            </div>
+          )}
+          <img
+            src={qrDownloadApiUrl}
+            alt={`Mã QR chuyển khoản MB Bank ${order.orderCode}`}
+            onLoad={() => setQrImgLoaded(true)}
+            className={`rounded-xl w-full h-auto select-auto transition-opacity duration-200 ${
+              qrImgLoaded ? "opacity-100" : "opacity-0 absolute inset-0"
+            }`}
           />
         </div>
 
@@ -488,11 +565,16 @@ export default function CheckoutClient({ order }: { order: OrderData }) {
               setBusy: setSavingQr,
             })
           }
-          className="w-full max-w-[300px] mb-5 py-3 px-5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-md text-sm disabled:opacity-60"
+          className="w-full max-w-[300px] mb-3 py-3 px-5 bg-warm-orange hover:bg-warm-brown text-white font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-md text-sm disabled:opacity-60"
         >
           {savingQr ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
           {savingQr ? "Đang tải mã QR..." : "Lưu ảnh mã QR thanh toán"}
         </button>
+
+        <p className="text-center text-[11px] text-warm-brown/80 max-w-xs mb-3">
+          Mẹo trên iPhone: Bấm nút trên rồi chọn <strong>&quot;Lưu hình ảnh&quot;</strong>, hoặc{" "}
+          <strong>nhấn giữ trực tiếp lên ảnh mã QR</strong> → <strong>Lưu vào Ảnh</strong>.
+        </p>
 
         <p className="text-center text-xs sm:text-sm text-warm-brown max-w-xs">
           Vui lòng giữ nguyên màn hình sau khi chuyển khoản để nhận vé ngay.
