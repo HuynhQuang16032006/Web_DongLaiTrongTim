@@ -2,11 +2,56 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { Camera, Image as ImageIcon, Loader2, RefreshCw, X, AlertCircle } from "lucide-react";
+import { Camera, Image as ImageIcon, Loader2, RefreshCw, X, AlertCircle, FlipHorizontal2 } from "lucide-react";
 import { toast } from "sonner";
 
 const CAMERA_ID_STORAGE_KEY = "dltt_preferred_camera_id";
 const CAMERA_LABEL_STORAGE_KEY = "dltt_preferred_camera_label";
+const CAMERA_MIRROR_PREFS_KEY = "dltt_camera_mirror_prefs";
+
+const EXTERNAL_WEBCAM_RE =
+  /brio|logi|usb|external|webcam|uvc|rapoo|hikvision|anker|elgato|c920|c270|c310|hd\s*pro|ngoài|rời/i;
+const BUILTIN_CAMERA_RE = /back|rear|environment|mặt sau|chính|front|trước|facetime|built-in|integrated/i;
+
+function isLikelyExternalWebcam(label: string): boolean {
+  const clean = (label || "").trim();
+  if (!clean) return false;
+  if (REAR_CAMERA_RE.test(clean)) return false;
+  if (EXTERNAL_WEBCAM_RE.test(clean)) return true;
+  // Nếu không chứa bất kỳ từ khóa camera tích hợp nào (Back/Front/FaceTime/Integrated...) thì coi là webcam rời
+  return !BUILTIN_CAMERA_RE.test(clean);
+}
+
+function loadMirrorOverride(cam: CameraDeviceInfo | undefined): boolean | null {
+  if (!cam) return null;
+  try {
+    const raw = localStorage.getItem(CAMERA_MIRROR_PREFS_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, boolean>;
+    const key = cam.label || cam.id;
+    if (key && typeof map[key] === "boolean") return map[key];
+    if (cam.id && typeof map[cam.id] === "boolean") return map[cam.id];
+  } catch {}
+  return null;
+}
+
+function saveMirrorOverride(cam: CameraDeviceInfo | undefined, mirrored: boolean) {
+  if (!cam) return;
+  try {
+    const raw = localStorage.getItem(CAMERA_MIRROR_PREFS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    const key = cam.label || cam.id;
+    if (key) map[key] = mirrored;
+    localStorage.setItem(CAMERA_MIRROR_PREFS_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function resolveMirrorForCamera(cam: CameraDeviceInfo | undefined): boolean {
+  if (!cam) return false;
+  const saved = loadMirrorOverride(cam);
+  if (saved !== null) return saved;
+  return isLikelyExternalWebcam(cam.label);
+}
 
 function savePreferredCamera(cam: { id: string; label: string }) {
   try {
@@ -156,7 +201,20 @@ export default function VietnameseQrScanner({
   const [cameraError, setCameraError] = useState("");
   const [cameras, setCameras] = useState<CameraDeviceInfo[]>([]);
   const [activeCameraIdx, setActiveCameraIdx] = useState(0);
+  const [mirrorPreview, setMirrorPreview] = useState(false);
   const [readingImage, setReadingImage] = useState(false);
+
+  // Tự động cập nhật chế độ lật gương ngang khi đổi camera (ưu tiên cấu hình đã lưu, mặc định BẬT cho webcam cắm ngoài)
+  useEffect(() => {
+    const activeCam = cameras[activeCameraIdx];
+    setMirrorPreview(resolveMirrorForCamera(activeCam));
+  }, [cameras, activeCameraIdx]);
+
+  const handleToggleMirror = () => {
+    const next = !mirrorPreview;
+    setMirrorPreview(next);
+    saveMirrorOverride(cameras[activeCameraIdx], next);
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const qrInstanceRef = useRef<Html5Qrcode | null>(null);
@@ -451,7 +509,10 @@ export default function VietnameseQrScanner({
       {/* Khung Camera trực tiếp khi đang bật */}
       {cameraActive && (
         <div className="rounded-2xl overflow-hidden border-2 border-warm-orange/40 bg-black relative">
-          <div id={cameraContainerId} className="w-full min-h-[260px]" />
+          <div
+            id={cameraContainerId}
+            className={`w-full min-h-[260px] ${mirrorPreview ? "[&_video]:-scale-x-100" : ""}`}
+          />
 
           {cameraStarting && (
             <div className="absolute inset-0 bg-black/75 text-white flex flex-col items-center justify-center gap-2 z-10">
@@ -461,10 +522,22 @@ export default function VietnameseQrScanner({
           )}
 
           <div className="bg-warm-dark text-white px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs text-warm-cream/85 truncate max-w-[220px]">
+            <span className="text-xs text-warm-cream/85 truncate max-w-[200px]">
               {cameras[activeCameraIdx]?.label || "Đưa mã QR trên vé vào giữa khung hình"}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={handleToggleMirror}
+                title="Lật ngang hình ảnh hiển thị như soi gương (không ảnh hưởng tốc độ quét QR)"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  mirrorPreview
+                    ? "bg-warm-orange text-white"
+                    : "bg-white/15 hover:bg-white/25 text-white"
+                }`}
+              >
+                <FlipHorizontal2 size={13} /> Lật gương
+              </button>
               {cameras.length > 1 && (
                 <button
                   type="button"
