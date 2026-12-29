@@ -2,8 +2,47 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { Camera, Image as ImageIcon, Loader2, RefreshCw, X, AlertCircle } from "lucide-react";
+import { Camera, Image as ImageIcon, Loader2, RefreshCw, X, AlertCircle, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
+
+const CAMERA_ID_STORAGE_KEY = "dltt_preferred_camera_id";
+const CAMERA_LABEL_STORAGE_KEY = "dltt_preferred_camera_label";
+const CAMERA_ZOOM_STORAGE_KEY = "dltt_preferred_camera_zoom";
+const ZOOM_PRESETS = [1, 1.5, 2, 3] as const;
+
+function savePreferredCamera(cam: { id: string; label: string }) {
+  try {
+    localStorage.setItem(CAMERA_ID_STORAGE_KEY, cam.id);
+    if (cam.label) {
+      localStorage.setItem(CAMERA_LABEL_STORAGE_KEY, cam.label);
+    }
+  } catch {}
+}
+
+function loadPreferredCamera(): { id: string; label: string } {
+  try {
+    return {
+      id: localStorage.getItem(CAMERA_ID_STORAGE_KEY) || "",
+      label: localStorage.getItem(CAMERA_LABEL_STORAGE_KEY) || "",
+    };
+  } catch {
+    return { id: "", label: "" };
+  }
+}
+
+function savePreferredZoom(zoom: number) {
+  try {
+    localStorage.setItem(CAMERA_ZOOM_STORAGE_KEY, String(zoom));
+  } catch {}
+}
+
+function loadPreferredZoom(): number {
+  try {
+    const raw = Number(localStorage.getItem(CAMERA_ZOOM_STORAGE_KEY));
+    if (ZOOM_PRESETS.includes(raw as (typeof ZOOM_PRESETS)[number])) return raw;
+  } catch {}
+  return 1;
+}
 
 interface VietnameseQrScannerProps {
   /** "album-first": ưu tiên chọn ảnh từ Album (dành cho khách hàng ở /menu)
@@ -133,6 +172,8 @@ export default function VietnameseQrScanner({
   const [cameraError, setCameraError] = useState("");
   const [cameras, setCameras] = useState<CameraDeviceInfo[]>([]);
   const [activeCameraIdx, setActiveCameraIdx] = useState(0);
+  const [zoomLevel, setZoomLevel] = useState<number>(() => loadPreferredZoom());
+  const [hasHardwareZoom, setHasHardwareZoom] = useState(false);
   const [readingImage, setReadingImage] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -140,6 +181,28 @@ export default function VietnameseQrScanner({
   const onScanSuccessRef = useRef(onScanSuccess);
   onScanSuccessRef.current = onScanSuccess;
   const lastDecodedRef = useRef<{ text: string; time: number }>({ text: "", time: 0 });
+  const zoomLevelRef = useRef<number>(zoomLevel);
+  zoomLevelRef.current = zoomLevel;
+  const shouldResumeAfterPauseRef = useRef(false);
+  const prevPausedRef = useRef(paused);
+
+  const applyCameraZoom = async (targetZoom: number, instanceOverride?: Html5Qrcode | null) => {
+    const instance = instanceOverride ?? qrInstanceRef.current;
+    if (!instance) return;
+    try {
+      const caps = instance.getRunningTrackCameraCapabilities();
+      const zoomFeature = caps?.zoomFeature?.();
+      if (zoomFeature && zoomFeature.isSupported()) {
+        setHasHardwareZoom(true);
+        const min = zoomFeature.min();
+        const max = zoomFeature.max();
+        const clamped = Math.max(min, Math.min(max, targetZoom));
+        await zoomFeature.apply(clamped);
+        return;
+      }
+    } catch {}
+    setHasHardwareZoom(false);
+  };
 
   const stopCamera = async () => {
     const instance = qrInstanceRef.current;
@@ -156,6 +219,12 @@ export default function VietnameseQrScanner({
     }
     setCameraActive(false);
     setCameraStarting(false);
+    setHasHardwareZoom(false);
+  };
+
+  const handleManualStopCamera = async () => {
+    shouldResumeAfterPauseRef.current = false;
+    await stopCamera();
   };
 
   // Dừng camera khi component unmount
@@ -176,12 +245,24 @@ export default function VietnameseQrScanner({
     };
   }, []);
 
-  // Nếu cha báo paused (đang hiển thị thẻ xác nhận check-in) thì tạm dừng/tắt camera gọn gàng
+  // Tạm tắt camera khi hiện thẻ xác nhận check-in và TỰ ĐỘNG BẬT LẠI ĐÚNG WEBCAM sau khi check-in xong
   useEffect(() => {
-    if (paused && cameraActive) {
-      stopCamera();
+    const wasPaused = prevPausedRef.current;
+    prevPausedRef.current = paused;
+
+    if (paused && !wasPaused) {
+      if (cameraActive && mode === "camera-first") {
+        shouldResumeAfterPauseRef.current = true;
+      }
+      if (cameraActive) {
+        stopCamera();
+      }
+    } else if (!paused && wasPaused && shouldResumeAfterPauseRef.current && mode === "camera-first") {
+      shouldResumeAfterPauseRef.current = false;
+      handleOpenCamera();
     }
-  }, [paused, cameraActive]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused, cameraActive, mode]);
 
   const startCameraWithConfig = async (
     cameraIdOrConfig: string | { facingMode: string },
@@ -203,18 +284,36 @@ export default function VietnameseQrScanner({
         return false;
       }
 
-      const instance = new Html5Qrcode(cameraContainerId, { verbose: false });
+      // Bật BarcodeDetector gốc của Chrome (nhanh hơn và đọc QR hơi mờ/xa tốt hơn hẳn JS thuần)
+      const instance = new Html5Qrcode(cameraContainerId, {
+        verbose: false,
+        useBarCodeDetectorIfSupported: true,
+      });
       qrInstanceRef.current = instance;
 
-      // Không ép cứng aspectRatio: 1 để tương thích 100% webcam USB ngoài (16:9 / 4:3)
+      // Yêu cầu độ phân giải HD/Full HD (ideal) để webcam tiêu cự cố định vẫn đọc rõ QR ở khoảng cách 35-50cm
+      const videoConstraints: MediaTrackConstraints =
+        typeof cameraIdOrConfig === "string"
+          ? {
+              deviceId: { exact: cameraIdOrConfig },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            }
+          : {
+              facingMode: cameraIdOrConfig.facingMode,
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            };
+
       await instance.start(
         cameraIdOrConfig,
         {
-          fps: 10,
+          fps: 15,
+          videoConstraints,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
             const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
             const maxSafe = Math.max(120, minEdge - 20);
-            const boxSize = Math.min(maxSafe, Math.max(160, Math.min(260, Math.floor(minEdge * 0.72))));
+            const boxSize = Math.min(maxSafe, Math.max(170, Math.min(300, Math.floor(minEdge * 0.75))));
             return { width: boxSize, height: boxSize };
           },
         },
@@ -227,11 +326,24 @@ export default function VietnameseQrScanner({
             return;
           }
           lastDecodedRef.current = { text: decodedText, time: now };
+          if (mode === "camera-first") {
+            shouldResumeAfterPauseRef.current = true;
+          }
           stopCamera();
           onScanSuccessRef.current(decodedText);
         },
         () => {}
       );
+
+      // Thử bật lấy nét tự động liên tục (nếu webcam có hỗ trợ Auto Focus)
+      try {
+        await instance.applyVideoConstraints({
+          advanced: [{ focusMode: "continuous" }],
+        } as unknown as MediaTrackConstraints);
+      } catch {}
+
+      // Áp dụng lại mức Zoom đã lưu (nếu webcam hỗ trợ zoom phần cứng)
+      await applyCameraZoom(zoomLevelRef.current, instance);
       return true;
     } catch (err: unknown) {
       await stopCamera();
@@ -258,10 +370,21 @@ export default function VietnameseQrScanner({
         }));
         setCameras(mapped);
 
-        const explicitIdx = preferredCameraId
-          ? mapped.findIndex((c) => c.id === preferredCameraId)
-          : -1;
-        const primaryIdx = explicitIdx >= 0 ? explicitIdx : pickPreferredCameraIndex(mapped);
+        // Ưu tiên: 1. Camera vừa truyền vào -> 2. Camera người dùng đã chọn trước đó (lưu trong localStorage) -> 3. Tự nhận diện thông minh
+        const saved = loadPreferredCamera();
+        let primaryIdx = -1;
+        if (preferredCameraId) {
+          primaryIdx = mapped.findIndex((c) => c.id === preferredCameraId);
+        }
+        if (primaryIdx < 0 && saved.id) {
+          primaryIdx = mapped.findIndex((c) => c.id === saved.id);
+        }
+        if (primaryIdx < 0 && saved.label) {
+          primaryIdx = mapped.findIndex((c) => c.label === saved.label);
+        }
+        if (primaryIdx < 0) {
+          primaryIdx = pickPreferredCameraIndex(mapped);
+        }
 
         // Thử camera ưu tiên trước; nếu lỗi (ví dụ camera ảo / bị chiếm), tự thử các camera còn lại
         const tryOrder = [
@@ -274,7 +397,10 @@ export default function VietnameseQrScanner({
           setActiveCameraIdx(idx);
           const isLast = step === tryOrder.length - 1;
           const ok = await startCameraWithConfig(mapped[idx].id, !isLast);
-          if (ok) return;
+          if (ok) {
+            savePreferredCamera(mapped[idx]);
+            return;
+          }
         }
         return;
       }
@@ -293,6 +419,7 @@ export default function VietnameseQrScanner({
     if (cameras.length < 2) return;
     const nextIdx = (activeCameraIdx + 1) % cameras.length;
     setActiveCameraIdx(nextIdx);
+    savePreferredCamera(cameras[nextIdx]);
     await startCameraWithConfig(cameras[nextIdx].id);
   };
 
@@ -300,7 +427,14 @@ export default function VietnameseQrScanner({
     const idx = cameras.findIndex((c) => c.id === cameraId);
     if (idx < 0) return;
     setActiveCameraIdx(idx);
+    savePreferredCamera(cameras[idx]);
     await startCameraWithConfig(cameras[idx].id);
+  };
+
+  const handleChangeZoom = async (nextZoom: number) => {
+    setZoomLevel(nextZoom);
+    savePreferredZoom(nextZoom);
+    await applyCameraZoom(nextZoom);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -390,7 +524,17 @@ export default function VietnameseQrScanner({
       {/* Khung Camera trực tiếp khi đang bật */}
       {cameraActive && (
         <div className="rounded-2xl overflow-hidden border-2 border-warm-orange/40 bg-black relative">
-          <div id={cameraContainerId} className="w-full min-h-[260px]" />
+          <div className="overflow-hidden relative">
+            <div
+              id={cameraContainerId}
+              className="w-full min-h-[260px] transition-transform duration-200 origin-center"
+              style={
+                !hasHardwareZoom && zoomLevel > 1
+                  ? { transform: `scale(${zoomLevel})` }
+                  : undefined
+              }
+            />
+          </div>
 
           {cameraStarting && (
             <div className="absolute inset-0 bg-black/75 text-white flex flex-col items-center justify-center gap-2 z-10">
@@ -398,6 +542,30 @@ export default function VietnameseQrScanner({
               <span className="text-sm font-medium">Đang mở Camera...</span>
             </div>
           )}
+
+          {/* Thanh Zoom nhanh (giúp để điện thoại xa 35-50cm đúng vùng nét của webcam cố định) */}
+          <div className="bg-black/90 text-white px-3.5 py-2 flex items-center justify-between gap-2 border-t border-white/10">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-warm-cream/80">
+              <ZoomIn size={13} className="text-warm-orange-light" />
+              Phóng to:
+            </span>
+            <div className="flex items-center gap-1.5">
+              {ZOOM_PRESETS.map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  onClick={() => handleChangeZoom(z)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    zoomLevel === z
+                      ? "bg-warm-orange text-white"
+                      : "bg-white/15 hover:bg-white/25 text-warm-cream"
+                  }`}
+                >
+                  {z}x
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="bg-warm-dark text-white px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs text-warm-cream/85 truncate max-w-[220px]">
@@ -415,7 +583,7 @@ export default function VietnameseQrScanner({
               )}
               <button
                 type="button"
-                onClick={stopCamera}
+                onClick={handleManualStopCamera}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-500/90 hover:bg-red-600 text-white text-xs font-semibold transition-colors"
               >
                 <X size={14} /> Tắt camera
