@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedAdmin, unauthorizedResponse } from "@/lib/admin-auth";
+import {
+  getAuthenticatedAdmin,
+  isSuperAdmin,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -230,6 +235,130 @@ export async function POST(req: Request) {
     );
   } catch (error) {
     console.error("Lỗi checkin:", error);
+    return NextResponse.json({ message: "Lỗi máy chủ nội bộ" }, { status: 500 });
+  }
+}
+
+// PATCH: Hoàn tác (giảm bớt) số vé đã check-in — CHỈ dành riêng cho Super Admin
+// Có chốt an toàn không cho hoàn tác thấp hơn số ly nước đã order ở quầy /menu
+export async function PATCH(req: Request) {
+  const admin = await getAuthenticatedAdmin(req);
+  if (!admin) return unauthorizedResponse();
+  if (!isSuperAdmin(admin)) {
+    return forbiddenResponse("Chỉ Super Admin mới có quyền hoàn tác check-in.");
+  }
+
+  try {
+    const { orderCode, undoCount } = await req.json();
+    const count = Number(undoCount);
+
+    if (!orderCode || !Number.isInteger(count) || count <= 0) {
+      return NextResponse.json({ message: "Số vé cần hoàn tác không hợp lệ." }, { status: 400 });
+    }
+
+    const normalizedCode = String(orderCode).trim().toUpperCase();
+
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { orderCode: normalizedCode },
+        include: { foodOrders: true },
+      });
+
+      if (!order) {
+        return { error: "Không tìm thấy vé.", status: 404 as const };
+      }
+
+      if (order.checkedInCount <= 0) {
+        return { error: "Đơn này chưa có lượt check-in nào để hoàn tác.", status: 400 as const };
+      }
+
+      if (count > order.checkedInCount) {
+        return {
+          error: `Đơn này mới check-in ${order.checkedInCount} vé, không thể hoàn tác ${count} vé.`,
+          status: 400 as const,
+        };
+      }
+
+      // Tính số ly nước đã order (chưa hủy) để bảo vệ sổ quầy nước
+      let claimedDrinks = 0;
+      for (const fo of order.foodOrders) {
+        if (fo.status === "CANCELLED") continue;
+        try {
+          const parsed = JSON.parse(fo.items);
+          if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              claimedDrinks += Number(item?.quantity) || 0;
+            }
+          }
+        } catch {}
+      }
+
+      const newCheckedInCount = order.checkedInCount - count;
+      if (newCheckedInCount < claimedDrinks) {
+        const maxUndo = Math.max(0, order.checkedInCount - claimedDrinks);
+        return {
+          error:
+            maxUndo > 0
+              ? `Đơn này đã gọi ${claimedDrinks} ly nước, chỉ có thể hoàn tác tối đa ${maxUndo} vé.`
+              : `Đơn này đã gọi đủ ${claimedDrinks} ly nước tương ứng số vé check-in nên không thể hoàn tác thêm.`,
+          status: 400 as const,
+        };
+      }
+
+      const newStatus = newCheckedInCount < order.ticketQuantity ? "PAID" : "CHECKED_IN";
+
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          checkedInCount: newCheckedInCount,
+          status: newStatus,
+        },
+      });
+
+      await tx.checkinLog.create({
+        data: {
+          orderId: order.id,
+          adminId: admin.id,
+          adminName: admin.displayName,
+          count: -count,
+        },
+      });
+
+      const refreshed = await tx.order.findUnique({
+        where: { id: order.id },
+        include: {
+          checkinLogs: {
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      });
+
+      return { refreshed, newCheckedInCount, newStatus };
+    });
+
+    if ("error" in result) {
+      return NextResponse.json({ message: result.error }, { status: result.status });
+    }
+
+    const updated = result.refreshed!;
+    return NextResponse.json(
+      {
+        success: true,
+        message: `${admin.displayName} đã hoàn tác ${count} vé cho ${updated.customerName} (còn ${result.newCheckedInCount}/${updated.ticketQuantity} đã vào).`,
+        order: {
+          orderCode: updated.orderCode,
+          customerName: updated.customerName,
+          customerPhone: updated.customerPhone,
+          ticketQuantity: updated.ticketQuantity,
+          checkedInCount: updated.checkedInCount,
+          status: updated.status,
+          checkinLogs: updated.checkinLogs,
+        },
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("Lỗi hoàn tác checkin:", error);
     return NextResponse.json({ message: "Lỗi máy chủ nội bộ" }, { status: 500 });
   }
 }

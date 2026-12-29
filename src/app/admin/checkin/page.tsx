@@ -15,7 +15,9 @@ import {
   X,
   QrCode,
   RefreshCw,
+  RotateCcw,
 } from "lucide-react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
@@ -81,7 +83,9 @@ export default function CheckinPage() {
   const [error, setError] = useState("");
   const [orderInfo, setOrderInfo] = useState<CheckinOrder | null>(null);
   const [checkinCount, setCheckinCount] = useState(1);
+  const [undoCount, setUndoCount] = useState(1);
   const [submitting, setSubmitting] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const fetchingOrdersRef = useRef(false);
   const activeOrderCodeRef = useRef<string | null>(null);
@@ -153,6 +157,7 @@ export default function CheckinPage() {
     setError("");
     const available = order.ticketQuantity - order.checkedInCount;
     setCheckinCount(Math.max(1, available));
+    setUndoCount(1);
     if (available > 0) {
       playSuccessBeep();
     } else {
@@ -323,6 +328,49 @@ export default function CheckinPage() {
     }
   };
 
+  const submitUndoCheckin = async () => {
+    if (!orderInfo || undoCount <= 0 || currentAdmin?.role !== "SUPER_ADMIN") return;
+    const nextCount = Math.max(0, orderInfo.checkedInCount - undoCount);
+    if (
+      !confirm(
+        `Xác nhận hoàn tác bớt ${undoCount} vé cho ${orderInfo.customerName} (${orderInfo.orderCode})?\nSố vé đã check-in sẽ giảm từ ${orderInfo.checkedInCount}/${orderInfo.ticketQuantity} xuống ${nextCount}/${orderInfo.ticketQuantity}.`
+      )
+    ) {
+      return;
+    }
+
+    setUndoing(true);
+    setError("");
+    try {
+      const res = await axios.patch("/api/admin/checkin", {
+        orderCode: orderInfo.orderCode,
+        undoCount,
+      });
+      const updatedOrder: CheckinOrder = res.data.order;
+      setOrderInfo(updatedOrder);
+      const nextAvailable = updatedOrder.ticketQuantity - updatedOrder.checkedInCount;
+      setCheckinCount(Math.max(1, nextAvailable));
+      setUndoCount(1);
+      setAllPaidOrders((prevList) =>
+        prevList.map((item) => (item.orderCode === updatedOrder.orderCode ? updatedOrder : item))
+      );
+      toast.success(res.data.message || "Đã hoàn tác check-in thành công!");
+      fetchPaidOrders(false);
+    } catch (err: any) {
+      if (err.response?.status === 401) {
+        router.push("/admin");
+        return;
+      }
+      playErrorBeep();
+      const msg = err.response?.data?.message || "Không thể hoàn tác check-in";
+      setError(msg);
+      toast.error(msg);
+      fetchPaidOrders(false);
+    } finally {
+      setUndoing(false);
+    }
+  };
+
   const handleResumeScanner = () => {
     activeOrderCodeRef.current = null;
     setSuccessMsg("");
@@ -330,13 +378,20 @@ export default function CheckinPage() {
     setError("");
   };
 
-  // Nhóm lịch sử check-in theo tên Admin
+  // Nhóm lịch sử check-in (tách rõ lượt check-in cộng và lượt hoàn tác trừ)
   const groupedLogs: { adminName: string; count: number }[] = [];
+  const undoLogs: { adminName: string; count: number }[] = [];
   if (orderInfo?.checkinLogs) {
     for (const log of orderInfo.checkinLogs) {
-      const existing = groupedLogs.find((item) => item.adminName === log.adminName);
-      if (existing) existing.count += log.count;
-      else groupedLogs.push({ adminName: log.adminName, count: log.count });
+      if (log.count < 0) {
+        const existingUndo = undoLogs.find((item) => item.adminName === log.adminName);
+        if (existingUndo) existingUndo.count += Math.abs(log.count);
+        else undoLogs.push({ adminName: log.adminName, count: Math.abs(log.count) });
+      } else if (log.count > 0) {
+        const existing = groupedLogs.find((item) => item.adminName === log.adminName);
+        if (existing) existing.count += log.count;
+        else groupedLogs.push({ adminName: log.adminName, count: log.count });
+      }
     }
   }
 
@@ -460,7 +515,7 @@ export default function CheckinPage() {
                   </div>
                 </div>
 
-                {groupedLogs.length > 0 && (
+                {(groupedLogs.length > 0 || undoLogs.length > 0) && (
                   <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 space-y-1.5">
                     <p className="text-xs font-semibold uppercase tracking-wider text-blue-800">
                       Lịch sử check-in trước đó
@@ -468,10 +523,18 @@ export default function CheckinPage() {
                     <div className="flex flex-wrap gap-2">
                       {groupedLogs.map((log) => (
                         <span
-                          key={log.adminName}
+                          key={`in-${log.adminName}`}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white text-blue-900 border border-blue-200"
                         >
                           {log.adminName} - Checkin {log.count}/{orderInfo.ticketQuantity}
+                        </span>
+                      ))}
+                      {undoLogs.map((log) => (
+                        <span
+                          key={`undo-${log.adminName}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200"
+                        >
+                          {log.adminName} - Hoàn tác {log.count} vé
                         </span>
                       ))}
                     </div>
@@ -526,6 +589,56 @@ export default function CheckinPage() {
                 ) : (
                   <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 text-center font-medium text-sm sm:text-base">
                     Tất cả khách của mã vé này đã check-in đủ.
+                  </div>
+                )}
+
+                {/* Nút Hoàn tác check-in — CHỈ hiện với tài khoản SUPER_ADMIN (ẩn hoàn toàn trên iPad Staff tự check-in) */}
+                {currentAdmin?.role === "SUPER_ADMIN" && orderInfo.checkedInCount > 0 && (
+                  <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs sm:text-sm font-semibold text-amber-950 flex items-center gap-1.5">
+                        <RotateCcw size={15} className="text-amber-700 shrink-0" />
+                        Hoàn tác check-in (Super Admin)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setUndoCount((prev) => Math.max(1, prev - 1))}
+                          disabled={undoCount <= 1 || undoing}
+                          className="w-8 h-8 rounded-lg bg-white border border-amber-300 text-amber-900 flex items-center justify-center hover:bg-amber-100 disabled:opacity-40"
+                          aria-label="Giảm số vé hoàn tác"
+                        >
+                          <Minus size={14} />
+                        </button>
+                        <span className="w-8 text-center text-sm font-bold text-amber-950 select-none">
+                          {undoCount}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUndoCount((prev) => Math.min(orderInfo.checkedInCount, prev + 1))
+                          }
+                          disabled={undoCount >= orderInfo.checkedInCount || undoing}
+                          className="w-8 h-8 rounded-lg bg-white border border-amber-300 text-amber-900 flex items-center justify-center hover:bg-amber-100 disabled:opacity-40"
+                          aria-label="Tăng số vé hoàn tác"
+                        >
+                          <Plus size={14} />
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={submitUndoCheckin}
+                      disabled={undoing}
+                      className="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {undoing ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <RotateCcw size={15} />
+                      )}
+                      Hoàn tác bớt {undoCount} vé (còn {Math.max(0, orderInfo.checkedInCount - undoCount)}/{orderInfo.ticketQuantity} đã vào)
+                    </button>
                   </div>
                 )}
 
