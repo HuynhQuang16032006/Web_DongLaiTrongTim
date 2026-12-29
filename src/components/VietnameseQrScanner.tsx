@@ -19,6 +19,42 @@ interface CameraDeviceInfo {
   label: string;
 }
 
+const VIRTUAL_OR_IR_CAMERA_RE = /virtual|obs\b|snap\s*camera|droidcam|iriun|manycam|infrared|\bir\b/i;
+const REAR_CAMERA_RE = /back|rear|environment|mặt sau|chính/i;
+
+function pickPreferredCameraIndex(list: CameraDeviceInfo[]): number {
+  if (list.length <= 1) return 0;
+  // 1. Ưu tiên camera sau trên điện thoại / iPad
+  const rearIdx = list.findIndex((c) => REAR_CAMERA_RE.test(c.label) && !VIRTUAL_OR_IR_CAMERA_RE.test(c.label));
+  if (rearIdx >= 0) return rearIdx;
+  // 2. Trên máy tính: ưu tiên webcam USB rời (chứa usb/external/hd/logitech/webcam...) và né camera ảo (OBS, Virtual, IR)
+  const externalUsbIdx = list.findIndex(
+    (c) => !VIRTUAL_OR_IR_CAMERA_RE.test(c.label) && /usb|external|logitech|rapoo|hikvision|anker|elgato|c920|c270|c310|uvc|hd\s*pro/i.test(c.label)
+  );
+  if (externalUsbIdx >= 0) return externalUsbIdx;
+  // 3. Bất kỳ camera vật lý thật nào (không phải camera ảo / IR)
+  const realIdx = list.findIndex((c) => !VIRTUAL_OR_IR_CAMERA_RE.test(c.label));
+  return realIdx >= 0 ? realIdx : 0;
+}
+
+function formatCameraError(err: unknown): string {
+  const rawMsg = err instanceof Error ? `${err.name}: ${err.message}` : String(err || "");
+  if (/Permission|NotAllowedError|denied/i.test(rawMsg)) {
+    return "Trình duyệt chưa được cấp quyền mở Camera. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Camera rồi thử lại!";
+  }
+  if (/NotReadableError|TrackStartError|Could not start video source|in use|busy/i.test(rawMsg)) {
+    return "Webcam đang bị ứng dụng khác chiếm dụng (app Camera Windows, OBS, Zalo, Meet...) hoặc chưa khởi động kịp. Hãy tắt app đó / cắm lại USB rồi chọn lại Camera nhé!";
+  }
+  if (/NotFoundError|no camera|Requested device not found|DevicesNotFoundError/i.test(rawMsg)) {
+    return "Chưa nhận diện được Camera trên máy. Hãy kiểm tra lại dây cắm USB webcam rồi bấm Bật Camera lại (hoặc chọn ảnh vé từ máy)!";
+  }
+  if (/OverconstrainedError|ConstraintNotSatisfiedError/i.test(rawMsg)) {
+    return "Webcam không hỗ trợ thông số khung hình mặc định. Hãy thử đổi sang Camera khác trong danh sách nhé!";
+  }
+  const shortDetail = rawMsg ? ` (${rawMsg.slice(0, 80)})` : "";
+  return `Không thể mở Camera lúc này${shortDetail}. Bạn có thể thử chọn Camera khác hoặc dùng nút Chọn ảnh vé từ máy nhé!`;
+}
+
 /**
  * Cắt 1 vùng ảnh trên canvas với nền trắng (tăng tương phản cho QR trong suốt trên phôi vé)
  * và xuất thành File PNG để Html5Qrcode.scanFile() đọc chính xác 100%.
@@ -147,9 +183,12 @@ export default function VietnameseQrScanner({
     }
   }, [paused, cameraActive]);
 
-  const startCameraWithConfig = async (cameraIdOrConfig: string | { facingMode: string }) => {
+  const startCameraWithConfig = async (
+    cameraIdOrConfig: string | { facingMode: string },
+    suppressError = false
+  ): Promise<boolean> => {
     await stopCamera();
-    setCameraError("");
+    if (!suppressError) setCameraError("");
     setCameraStarting(true);
     setCameraActive(true);
 
@@ -161,22 +200,23 @@ export default function VietnameseQrScanner({
       if (!container) {
         setCameraStarting(false);
         setCameraActive(false);
-        return;
+        return false;
       }
 
       const instance = new Html5Qrcode(cameraContainerId, { verbose: false });
       qrInstanceRef.current = instance;
 
+      // Không ép cứng aspectRatio: 1 để tương thích 100% webcam USB ngoài (16:9 / 4:3)
       await instance.start(
         cameraIdOrConfig,
         {
           fps: 10,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
             const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-            const boxSize = Math.max(170, Math.min(250, Math.floor(minEdge * 0.72)));
+            const maxSafe = Math.max(120, minEdge - 20);
+            const boxSize = Math.min(maxSafe, Math.max(160, Math.min(260, Math.floor(minEdge * 0.72))));
             return { width: boxSize, height: boxSize };
           },
-          aspectRatio: 1,
         },
         (decodedText) => {
           const now = Date.now();
@@ -192,32 +232,24 @@ export default function VietnameseQrScanner({
         },
         () => {}
       );
+      return true;
     } catch (err: unknown) {
       await stopCamera();
-      const rawMsg = err instanceof Error ? err.message : String(err || "");
-      if (/Permission|NotAllowedError|denied/i.test(rawMsg)) {
-        setCameraError(
-          "Trình duyệt chưa được cấp quyền mở Camera. Vui lòng bấm Cho phép Camera hoặc dùng nút Chọn ảnh vé từ Album nhé!"
-        );
-      } else if (/NotFoundError|no camera|Requested device not found/i.test(rawMsg)) {
-        setCameraError(
-          "Thiết bị không có Camera khả dụng. Bạn hãy bấm nút Chọn ảnh vé từ máy / Album ảnh nhé!"
-        );
-      } else {
-        setCameraError(
-          "Không thể mở Camera lúc này. Bạn có thể bấm nút Chọn ảnh vé từ Album ảnh để quét nhanh hơn!"
-        );
+      if (!suppressError) {
+        setCameraError(formatCameraError(err));
       }
+      return false;
     } finally {
       setCameraStarting(false);
     }
   };
 
-  const handleOpenCamera = async () => {
+  const handleOpenCamera = async (preferredCameraId?: string) => {
     setCameraError("");
     setCameraStarting(true);
 
     try {
+      // Quét lại danh sách camera mỗi lần bấm (nhận ngay webcam USB vừa cắm thêm)
       const devices = await Html5Qrcode.getCameras();
       if (devices && devices.length > 0) {
         const mapped = devices.map((d, idx) => ({
@@ -226,20 +258,35 @@ export default function VietnameseQrScanner({
         }));
         setCameras(mapped);
 
-        // Ưu tiên tự chọn camera sau (back/rear/environment) cho điện thoại & iPad
-        const backIdx = mapped.findIndex((c) =>
-          /back|rear|environment|mặt sau|chính/i.test(c.label)
-        );
-        const chosenIdx = backIdx >= 0 ? backIdx : 0;
-        setActiveCameraIdx(chosenIdx);
-        await startCameraWithConfig(mapped[chosenIdx].id);
+        const explicitIdx = preferredCameraId
+          ? mapped.findIndex((c) => c.id === preferredCameraId)
+          : -1;
+        const primaryIdx = explicitIdx >= 0 ? explicitIdx : pickPreferredCameraIndex(mapped);
+
+        // Thử camera ưu tiên trước; nếu lỗi (ví dụ camera ảo / bị chiếm), tự thử các camera còn lại
+        const tryOrder = [
+          primaryIdx,
+          ...mapped.map((_, i) => i).filter((i) => i !== primaryIdx),
+        ];
+
+        for (let step = 0; step < tryOrder.length; step++) {
+          const idx = tryOrder[step];
+          setActiveCameraIdx(idx);
+          const isLast = step === tryOrder.length - 1;
+          const ok = await startCameraWithConfig(mapped[idx].id, !isLast);
+          if (ok) return;
+        }
         return;
       }
     } catch {
       // Một số trình duyệt (iOS Safari) chỉ liệt kê camera sau khi xin facingMode
     }
 
-    await startCameraWithConfig({ facingMode: "environment" });
+    // Fallback: thử camera sau (điện thoại), nếu máy tính không có camera sau thì tự chuyển sang camera trước/USB
+    const rearOk = await startCameraWithConfig({ facingMode: "environment" }, true);
+    if (!rearOk) {
+      await startCameraWithConfig({ facingMode: "user" }, false);
+    }
   };
 
   const handleSwitchCamera = async () => {
@@ -247,6 +294,13 @@ export default function VietnameseQrScanner({
     const nextIdx = (activeCameraIdx + 1) % cameras.length;
     setActiveCameraIdx(nextIdx);
     await startCameraWithConfig(cameras[nextIdx].id);
+  };
+
+  const handleSelectCamera = async (cameraId: string) => {
+    const idx = cameras.findIndex((c) => c.id === cameraId);
+    if (idx < 0) return;
+    setActiveCameraIdx(idx);
+    await startCameraWithConfig(cameras[idx].id);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -346,8 +400,8 @@ export default function VietnameseQrScanner({
           )}
 
           <div className="bg-warm-dark text-white px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs text-warm-cream/85">
-              Đưa mã QR trên vé vào giữa khung hình
+            <span className="text-xs text-warm-cream/85 truncate max-w-[220px]">
+              {cameras[activeCameraIdx]?.label || "Đưa mã QR trên vé vào giữa khung hình"}
             </span>
             <div className="flex items-center gap-2">
               {cameras.length > 1 && (
@@ -368,6 +422,25 @@ export default function VietnameseQrScanner({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Bộ chọn đích danh Camera khi máy có nhiều hơn 1 camera (ví dụ Laptop + Webcam USB ngoài) */}
+      {cameras.length > 1 && (
+        <div className="flex items-center gap-2 text-xs">
+          <label className="text-warm-brown font-medium shrink-0">Chọn thiết bị:</label>
+          <select
+            value={cameras[activeCameraIdx]?.id || ""}
+            onChange={(e) => handleSelectCamera(e.target.value)}
+            disabled={cameraStarting}
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-warm-sand bg-warm-cream/60 text-warm-dark text-xs focus:outline-none focus:ring-2 focus:ring-warm-orange/40"
+          >
+            {cameras.map((cam, idx) => (
+              <option key={cam.id} value={cam.id}>
+                {cam.label || `Camera ${idx + 1}`}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -396,7 +469,7 @@ export default function VietnameseQrScanner({
           {!cameraActive && (
             <button
               type="button"
-              onClick={handleOpenCamera}
+              onClick={() => handleOpenCamera()}
               disabled={cameraStarting || readingImage}
               className="w-full py-3 px-4 bg-warm-cream hover:bg-warm-sand/60 text-warm-dark border border-warm-sand rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
             >
@@ -410,7 +483,7 @@ export default function VietnameseQrScanner({
           {!cameraActive && (
             <button
               type="button"
-              onClick={handleOpenCamera}
+              onClick={() => handleOpenCamera()}
               disabled={cameraStarting || readingImage}
               className="w-full py-3.5 px-4 bg-warm-orange hover:bg-warm-brown text-white rounded-xl font-semibold flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-[0.99] disabled:opacity-60"
             >
