@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/email";
+import { notifyDiscordOrderPaid } from "@/lib/discord";
 
 // Khóa bảo mật cấu hình trên Webhook của SePay để xác thực
 const SEPAY_WEBHOOK_TOKEN = (process.env.SEPAY_WEBHOOK_TOKEN || "dongband-sepay-token").trim();
@@ -86,13 +87,19 @@ export async function POST(req: Request) {
       where: { orderCode },
     });
 
-    // 7. Tự động gửi Email vé
+    // 7. Tự động gửi Email vé và bắn thông báo Discord song song (cô lập lỗi từng luồng)
     if (updatedOrder) {
-      try {
-        await sendTicketEmail(updatedOrder);
-      } catch (e) {
-        console.error("Gửi email vé thất bại:", e);
-      }
+      await Promise.all([
+        sendTicketEmail(updatedOrder).catch((e) => {
+          console.error("Gửi email vé thất bại:", e);
+        }),
+        notifyDiscordOrderPaid(updatedOrder, {
+          source: "sepay",
+          paidAmount: Number(transferAmount),
+        }).catch((e) => {
+          console.error("Gửi thông báo Discord thất bại:", e);
+        }),
+      ]);
     }
 
     return NextResponse.json({ success: true, message: "Đã xác nhận thanh toán thành công" }, { status: 200 });

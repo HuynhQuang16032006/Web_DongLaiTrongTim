@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/email";
+import { notifyDiscordOrderPaid } from "@/lib/discord";
 import {
   getAuthenticatedAdmin,
   isSuperAdmin,
@@ -36,16 +37,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       },
     });
 
-    // Send confirmation email and report delivery status accurately
+    // Gửi email vé cho khách và báo Discord song song (lỗi Discord không ảnh hưởng trạng thái gửi mail)
     let emailSent = true;
     let emailErrorMsg: string | undefined;
-    try {
-      await sendTicketEmail(updatedOrder);
-    } catch (emailError: unknown) {
-      emailSent = false;
-      emailErrorMsg = emailError instanceof Error ? emailError.message : "Lỗi gửi email SMTP";
-      console.error("Gửi email thất bại:", emailError);
-    }
+    await Promise.all([
+      sendTicketEmail(updatedOrder).catch((emailError: unknown) => {
+        emailSent = false;
+        emailErrorMsg =
+          emailError instanceof Error ? emailError.message : "Lỗi gửi email SMTP";
+        console.error("Gửi email thất bại:", emailError);
+      }),
+      notifyDiscordOrderPaid(updatedOrder, {
+        source: "admin",
+        confirmedByName: admin.displayName,
+      }).catch((e) => {
+        console.error("Gửi thông báo Discord thất bại:", e);
+      }),
+    ]);
 
     return NextResponse.json(
       {
