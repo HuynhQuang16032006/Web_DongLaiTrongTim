@@ -108,7 +108,7 @@ export default function TicketForm() {
     waitlistUrl: string;
     isSoldOut: boolean;
     remainingTickets: number | null;
-    fundSummary: { totalCharityFund: number; contributorCount: number } | null;
+    fundSummary: { totalCharityFund: number } | null;
   } | null>(null);
 
   // Tải trạng thái Bật/Tắt cổng thanh toán từ Super Admin
@@ -365,9 +365,7 @@ export default function TicketForm() {
             </div>
           </div>
           <div className="sm:text-right text-xs text-amber-100/90 leading-relaxed">
-            <p className="font-semibold text-white">
-              {siteSettings.fundSummary.contributorCount} lượt chung tay
-            </p>
+            <p className="font-semibold text-white">100% phi lợi nhuận</p>
             <p className="text-[11px] opacity-85">44.000đ/vé &amp; quyên góp tùy tâm</p>
           </div>
         </div>

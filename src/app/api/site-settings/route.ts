@@ -39,7 +39,7 @@ export async function GET() {
         : null;
 
     // Chỉ tính và trả về Tổng quỹ thiện nguyện khi Super Admin bật công tắc showFundProgress
-    let fundSummary: { totalCharityFund: number; contributorCount: number } | null = null;
+    let fundSummary: { totalCharityFund: number } | null = null;
     if (settings.showFundProgress) {
       const paidAgg = await prisma.order.aggregate({
         where: { status: { in: ["PAID", "CHECKED_IN"] } },
@@ -47,14 +47,12 @@ export async function GET() {
           ticketQuantity: true,
           donationAmount: true,
         },
-        _count: { id: true },
       });
 
       const paidTickets = paidAgg._sum.ticketQuantity || 0;
       const paidDonations = paidAgg._sum.donationAmount || 0;
       fundSummary = {
         totalCharityFund: paidTickets * CHARITY_PER_TICKET + paidDonations,
-        contributorCount: paidAgg._count.id || 0,
       };
     }
 
